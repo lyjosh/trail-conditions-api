@@ -9,3 +9,4 @@ Entries list completed tasks in order. Remaining work is the unlisted portion of
 3. Added a FastAPI application factory and OpenAPI smoke test. Pytest passed (1 test). Starlette emitted a warning about its TestClient HTTP package.
 4. Added environment and dotenv settings with redacted database credentials, plus the tracked example environment file. Pytest passed (2 tests).
 5. Added the SQLAlchemy trail catalog and validated API schema. Trailhead coordinates use WGS 84, route distance uses kilometers, and elevations use meters. Absolute elevations may be unknown. Pytest passed (3 tests).
+6. Configured PostgreSQL with psycopg, pool connection checks and a bounded connection timeout. A live PostgreSQL 17.12 connection returned SELECT 1. Pytest passed (7 tests).
