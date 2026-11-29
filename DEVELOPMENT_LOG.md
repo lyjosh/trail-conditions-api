@@ -11,3 +11,4 @@ Entries list completed tasks in order. Remaining work is the unlisted portion of
 5. Added the SQLAlchemy trail catalog and validated API schema. Trailhead coordinates use WGS 84, route distance uses kilometers, and elevations use meters. Absolute elevations may be unknown. Pytest passed (3 tests).
 6. Configured PostgreSQL with psycopg, pool connection checks and a bounded connection timeout. A live PostgreSQL 17.12 connection returned SELECT 1. Pytest passed (7 tests).
 7. Added request-scoped SQLAlchemy sessions backed by a process-wide pool. Verified that teardown rolls back uncommitted work after a failure. Pytest passed (8 tests).
+8. Added Alembic and the initial trail schema revision. On PostgreSQL 17.12, upgraded to head, downgraded to base, upgraded again, and confirmed Alembic found no schema drift. Pytest passed (8 tests).
