@@ -7,3 +7,4 @@ Entries list completed tasks in order. Remaining work is the unlisted portion of
 1. Created the Python package and checked in the roadmap and project instructions. Reviewed Git history and confirmed the checkout was clean. The package has no runtime dependencies yet.
 2. Declared Python 3.12+ and separate runtime and test dependencies. Created a Windows virtual environment with Python 3.13.9 and verified the editable install and dependency consistency with `pip check`.
 3. Added a FastAPI application factory and OpenAPI smoke test. Pytest passed (1 test). Starlette emitted a warning about its TestClient HTTP package.
+4. Added environment and dotenv settings with redacted database credentials, plus the tracked example environment file. Pytest passed (2 tests).
