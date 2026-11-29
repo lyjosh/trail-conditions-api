@@ -12,6 +12,9 @@ class Settings(BaseSettings):
     )
 
     database_url: SecretStr | None = None
+    nws_user_agent: str = (
+        "trail-conditions-api/0.1 (https://github.com/lyjosh/trail-conditions-api)"
+    )
 
 
 @lru_cache
