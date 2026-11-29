@@ -1,10 +1,14 @@
 """PostgreSQL engine configuration."""
 
+from collections.abc import Iterator
+from functools import lru_cache
+
 from sqlalchemy import create_engine
 from sqlalchemy.engine import Engine, make_url
 from sqlalchemy.exc import ArgumentError
+from sqlalchemy.orm import Session, sessionmaker
 
-from trail_conditions.config import Settings
+from trail_conditions.config import Settings, get_settings
 
 
 def build_engine(settings: Settings) -> Engine:
@@ -19,3 +23,14 @@ def build_engine(settings: Settings) -> Engine:
         raise RuntimeError("TRAIL_DATABASE_URL must use the postgresql+psycopg driver.")
 
     return create_engine(url, pool_pre_ping=True, connect_args={"connect_timeout": 5})
+
+
+@lru_cache
+def get_session_factory() -> sessionmaker[Session]:
+    return sessionmaker(bind=build_engine(get_settings()))
+
+
+def get_session() -> Iterator[Session]:
+    factory = get_session_factory()
+    with factory() as session:
+        yield session

@@ -10,3 +10,4 @@ Entries list completed tasks in order. Remaining work is the unlisted portion of
 4. Added environment and dotenv settings with redacted database credentials, plus the tracked example environment file. Pytest passed (2 tests).
 5. Added the SQLAlchemy trail catalog and validated API schema. Trailhead coordinates use WGS 84, route distance uses kilometers, and elevations use meters. Absolute elevations may be unknown. Pytest passed (3 tests).
 6. Configured PostgreSQL with psycopg, pool connection checks and a bounded connection timeout. A live PostgreSQL 17.12 connection returned SELECT 1. Pytest passed (7 tests).
+7. Added request-scoped SQLAlchemy sessions backed by a process-wide pool. Verified that teardown rolls back uncommitted work after a failure. Pytest passed (8 tests).
