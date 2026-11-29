@@ -20,6 +20,13 @@ async def test_list_trails_rejects_invalid_pagination(catalog_client: AsyncClien
     assert response.status_code == 422
 
 
+async def test_list_trails_returns_empty_page_past_catalog(catalog_client: AsyncClient) -> None:
+    response = await catalog_client.get("/trails", params={"offset": 999})
+
+    assert response.status_code == 200
+    assert response.json() == []
+
+
 async def test_get_trail_by_slug(catalog_client: AsyncClient) -> None:
     response = await catalog_client.get("/trails/hurricane-hill")
 

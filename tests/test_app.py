@@ -1,11 +1,17 @@
-from fastapi.testclient import TestClient
+import pytest
+from httpx import ASGITransport, AsyncClient
 
 from trail_conditions.main import create_app
 
 
-def test_openapi_is_available() -> None:
-    with TestClient(create_app()) as client:
-        response = client.get("/openapi.json")
+@pytest.mark.anyio
+async def test_openapi_is_available() -> None:
+    async with AsyncClient(
+        transport=ASGITransport(app=create_app()), base_url="http://testserver"
+    ) as client:
+        response = await client.get("/openapi.json")
 
     assert response.status_code == 200
-    assert response.json()["info"]["title"] == "Trail Conditions API"
+    document = response.json()
+    assert document["info"]["title"] == "Trail Conditions API"
+    assert set(document["paths"]) >= {"/trails", "/trails/{slug}"}

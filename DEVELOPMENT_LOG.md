@@ -15,3 +15,4 @@ Entries list completed tasks in order. Remaining work is the unlisted portion of
 9. Bundled three sourced Washington trails spanning the Olympic Peninsula, Snoqualmie Valley, and Mount Rainier. The PostgreSQL seed command inserted three records on the first run and zero on the second. Pytest passed (9 tests).
 10. Added GET /trails with bounded pagination and deterministic slug order. ASGI tests cover pagination order and invalid parameters. Pytest passed (11 tests).
 11. Added GET /trails/{slug} with a documented 404 response. ASGI tests cover lookup, missing elevations, and missing records. Pytest passed (13 tests).
+12. Documented PostgreSQL setup, example requests, and catalog sources, and expanded the foundational tests. Pytest passed (14 tests, no warnings). Verified list, detail, and missing-slug responses against the migrated, seeded PostgreSQL 17.12 database. Day 1 complete. Day 2 begins with the shared async HTTP client.

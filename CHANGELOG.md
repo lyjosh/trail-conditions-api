@@ -3,3 +3,6 @@
 ## Unreleased
 
 - Established the Washington Trail Conditions API project and five-day delivery roadmap.
+- Added the FastAPI application, environment settings, PostgreSQL persistence, and Alembic migrations.
+- Added a three-trail Washington starter catalog, paginated listings, and lookup by slug.
+- Documented local setup and catalog provenance. Added tests for settings, database sessions, schemas, and catalog endpoints.
