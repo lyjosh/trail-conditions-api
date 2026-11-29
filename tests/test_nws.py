@@ -132,3 +132,14 @@ async def test_history_follows_pagination_and_deduplicates_in_window() -> None:
         )
 
     assert [observation.observed_at.minute for observation in history] == [0, 30]
+
+
+async def test_nws_rejects_foreign_station_links_before_making_a_request() -> None:
+    def unexpected_request(request: Request) -> Response:
+        pytest.fail(f"Unexpected request to {request.url}")
+
+    point = GridPoint(POINT.hourly_url, "https://example.org/stations")
+    async with AsyncClient(transport=MockTransport(unexpected_request)) as client:
+        nws = NWSClient(JsonClient(client), "trail-conditions-test")
+        with pytest.raises(UpstreamError, match="outside api.weather.gov"):
+            await nws.station(point)

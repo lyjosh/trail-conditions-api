@@ -6,3 +6,5 @@
 - Added the FastAPI application, environment settings, PostgreSQL persistence, and Alembic migrations.
 - Added a three-trail Washington starter catalog, paginated listings, and lookup by slug.
 - Documented local setup and catalog provenance. Added tests for settings, database sessions, schemas, and catalog endpoints.
+- Added weather and hourly forecast endpoints backed by NWS observations and forecasts, USGS trailhead elevation, and nearby USDA SNOTEL measurements where mapped.
+- Added 24-hour precipitation coverage reporting and labeled elevation-adjusted temperature estimates.

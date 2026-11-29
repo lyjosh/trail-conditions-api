@@ -27,3 +27,81 @@ async def test_unknown_weather_trail_and_forecast_upstream_error(
     assert failed.json() == {"detail": "NWS forecast unavailable"}
     assert requested == ["/points/47.9766,-123.5178"]
     assert outbound.is_closed
+from datetime import datetime, timedelta
+
+
+
+async def test_weather_and_forecast_combine_provider_responses(
+    catalog_app: FastAPI, catalog_client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def upstream(request: Request) -> Response:
+        url = request.url
+        if url.host == "epqs.nationalmap.gov":
+            return Response(200, json={"value": "1650"})
+        if url.host == "wcc.sc.egov.usda.gov":
+            assert url.params["stationTriplets"] == "679:WA:SNTL"
+            return Response(200, json=[{
+                "stationTriplet": "679:WA:SNTL",
+                "data": [{
+                    "stationElement": {"elementCode": "SNWD", "storedUnitCode": "in"},
+                    "values": [{"date": url.params["endDate"], "value": 2}],
+                }],
+            }])
+        assert url.host == "api.weather.gov"
+        if url.path == "/points/46.7860,-121.7350":
+            return Response(200, json={"properties": {
+                "forecastHourly": "https://api.weather.gov/gridpoints/SEW/1,2/forecast/hourly",
+                "observationStations": "https://api.weather.gov/gridpoints/SEW/1,2/stations",
+            }})
+        if url.path == "/gridpoints/SEW/1,2/stations":
+            return Response(200, json={"features": [{"properties": {
+                "stationIdentifier": "TEST",
+                "name": "Test station",
+                "elevation": {"unitCode": "wmoUnit:m", "value": 650},
+            }}]})
+        if url.path == "/stations/TEST/observations/latest":
+            return Response(200, json={"properties": {
+                "timestamp": "2026-11-29T19:00:00Z",
+                "temperature": {"unitCode": "wmoUnit:degC", "value": 10},
+            }})
+        if url.path == "/stations/TEST/observations":
+            end = datetime.fromisoformat(url.params["end"])
+            return Response(200, json={"features": [{"properties": {
+                "timestamp": (end - timedelta(hours=1)).isoformat(),
+                "precipitationLastHour": {"unitCode": "wmoUnit:mm", "value": 2.5},
+            }}]})
+        assert url.path == "/gridpoints/SEW/1,2/forecast/hourly"
+        return Response(200, json={"properties": {
+            "updateTime": "2026-11-29T19:00:00Z",
+            "periods": [{
+                "startTime": "2026-11-29T20:00:00Z",
+                "endTime": "2026-11-29T21:00:00Z",
+                "temperature": 3,
+                "temperatureUnit": "C",
+                "probabilityOfPrecipitation": {"unitCode": "wmoUnit:percent", "value": 40},
+                "windSpeed": "9 km/h",
+            }],
+        }})
+
+    monkeypatch.setattr(main, "AsyncClient", lambda **kwargs: AsyncClient(
+        transport=MockTransport(upstream)
+    ))
+    async with catalog_app.router.lifespan_context(catalog_app):
+        weather = await catalog_client.get("/trails/skyline-trail-loop/weather")
+        forecast = await catalog_client.get("/trails/skyline-trail-loop/forecast")
+
+    assert weather.status_code == 200
+    snapshot = weather.json()
+    assert snapshot["current_station_observation"]["temperature_c"] == 10
+    assert snapshot["trailhead_elevation"] == {"meters": 1650.0, "source": "usgs_epqs"}
+    assert snapshot["temperature_estimates"]["trailhead_temperature_c"] == 3.5
+    assert snapshot["station_precipitation_24h"]["measured_mm"] == 2.5
+    assert snapshot["station_precipitation_24h"]["complete"] is False
+    assert snapshot["nearby_snowpack"]["snow_depth_mm"] == 50.8
+    assert snapshot["unavailable_components"] == []
+
+    assert forecast.status_code == 200
+    payload = forecast.json()
+    assert payload["source"] == "nws"
+    assert payload["updated_at"] == "2026-11-29T19:00:00Z"
+    assert payload["periods"][0]["precipitation_probability_pct"] == 40

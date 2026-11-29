@@ -1,6 +1,6 @@
 # Trail Conditions API
 
-A FastAPI service for Washington hiking trails. The foundation provides a PostgreSQL-backed catalog of trail distances, elevation gain, and trailhead locations. See [ROADMAP.md](ROADMAP.md) for the planned weather, conditions, and trip-planning features.
+A FastAPI service for Washington hiking trails. It serves a PostgreSQL-backed trail catalog, nearby weather observations, hourly forecasts, elevation estimates, and available snowpack readings. The remaining conditions and trip-planning features are in the [roadmap](ROADMAP.md).
 
 ## Local setup
 
@@ -35,15 +35,30 @@ python -m uvicorn trail_conditions.main:app --reload
 
 The seed command can be rerun safely. It inserts only slugs missing from the database.
 
-## Catalog endpoints
+## Endpoints
 
 | Request | Result |
 | --- | --- |
 | `GET /trails?limit=20&offset=0` | Trails in slug order. The default page size is 50 and the maximum is 100. |
 | `GET /trails/rattlesnake-ledge` | One trail by slug. Unknown slugs return HTTP 404. |
+| `GET /trails/skyline-trail-loop/weather` | Latest station observation, 24-hour history and precipitation coverage, trailhead elevation, temperature estimates, and nearby snowpack where mapped. |
+| `GET /trails/skyline-trail-loop/forecast` | Hourly NWS grid forecast with its update time. Returns HTTP 502 if NWS cannot provide a forecast. |
 | `GET /docs` | Interactive API documentation. |
 
 Coordinates use WGS 84 and refer to the trailhead. Distances are total route lengths in kilometers. Elevations and cumulative gain are in meters. An unknown absolute elevation is represented by `null`.
+
+```sh
+curl http://127.0.0.1:8000/trails/skyline-trail-loop/weather
+curl http://127.0.0.1:8000/trails/skyline-trail-loop/forecast
+```
+
+## Weather, elevation, and snowpack sources
+
+- **National Weather Service.** Forecasts use the grid containing the trailhead. Current and historical readings come from the first usable station in the grid's NWS station list. The response identifies the station and timestamps each observation in UTC. Set `TRAIL_NWS_USER_AGENT` to identify your deployment, preferably with a contact address. [NWS API documentation](https://www.weather.gov/documentation/services-web-api)
+- **USGS 3DEP.** The Elevation Point Query Service provides the trailhead terrain elevation. The API uses the catalog elevation when the provider yields no value or is unavailable, and labels which source supplied the result. [EPQS API documentation](https://epqs.nationalmap.gov/v1/docs) · [USGS elevation accuracy](https://www.usgs.gov/faqs/how-accurate-are-elevations-generated-elevation-point-query-service-national-map)
+- **USDA NRCS SNOTEL.** The API uses Waterhole for Hurricane Hill and Paradise for Skyline Trail Loop. It reports the latest available daily snow depth and snow water equivalent from the last seven dates in Pacific time. Both values refer to the date shown and the named station. Snowpack is `null` when the trail has no mapping or the station has no recent reading. [USDA snow and water products](https://www.nrcs.usda.gov/programs-initiatives/sswsf-snow-survey-and-water-supply-forecasting-program/snow-and-water-products) · [AWDB API](https://wcc.sc.egov.usda.gov/awdbRestApi/swagger-ui.html)
+
+The weather response lists failed provider components in `unavailable_components`. The precipitation summary adds non-overlapping, reported one-hour amounts and records how many hours they cover. A partial sum describes only the measured intervals. With no measurements, `measured_mm` is `null`. Trailhead and high-point air temperatures are estimates based on station elevation and a fixed 6.5 °C/km lapse rate. Local inversions and terrain can affect actual temperatures. [NOAA lapse-rate reference](https://www.weather.gov/media/zhu/ZHU_Training_Page/winds/pressure_winds/Temp_Density_Variation.pdf)
 
 ## Starter catalog sources
 
@@ -57,4 +72,4 @@ Coordinates use WGS 84 and refer to the trailhead. Distances are total route len
 python -m pytest
 ```
 
-The catalog endpoint tests use an in-memory database. To check the migrated schema against the SQLAlchemy models on PostgreSQL, run `python -m alembic check` after applying migrations.
+The endpoint tests use an in-memory database and exercise provider integrations through mock HTTP responses. To check the migrated schema against the SQLAlchemy models on PostgreSQL, run `python -m alembic check` after applying migrations.
