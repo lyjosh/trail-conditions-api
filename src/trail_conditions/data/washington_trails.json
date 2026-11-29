@@ -1,0 +1,38 @@
+[
+  {
+    "slug": "hurricane-hill",
+    "name": "Hurricane Hill",
+    "region": "Olympic Peninsula",
+    "latitude": 47.9766,
+    "longitude": -123.5178,
+    "distance_km": 5.15,
+    "elevation_gain_m": 213,
+    "trailhead_elevation_m": null,
+    "high_point_elevation_m": 1755,
+    "source_url": "https://www.nps.gov/olym/planyourvisit/day-hiking-at-olympic.htm"
+  },
+  {
+    "slug": "rattlesnake-ledge",
+    "name": "Rattlesnake Ledge",
+    "region": "Snoqualmie Valley",
+    "latitude": 47.4347,
+    "longitude": -121.7687,
+    "distance_km": 6.44,
+    "elevation_gain_m": 353,
+    "trailhead_elevation_m": 280,
+    "high_point_elevation_m": 634,
+    "source_url": "https://seattle.gov/documents/Departments/SPU/EnvironmentConservation/WaterSources/Rattlesnake-Lake-Recreation-Area_trail-map.pdf"
+  },
+  {
+    "slug": "skyline-trail-loop",
+    "name": "Skyline Trail Loop",
+    "region": "Mount Rainier",
+    "latitude": 46.7860,
+    "longitude": -121.7350,
+    "distance_km": 8.85,
+    "elevation_gain_m": 518,
+    "trailhead_elevation_m": 1652,
+    "high_point_elevation_m": 2073,
+    "source_url": "https://www.nps.gov/mora/planyourvisit/skyline-trail.htm"
+  }
+]

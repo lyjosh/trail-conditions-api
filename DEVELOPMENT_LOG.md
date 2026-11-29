@@ -12,3 +12,4 @@ Entries list completed tasks in order. Remaining work is the unlisted portion of
 6. Configured PostgreSQL with psycopg, pool connection checks and a bounded connection timeout. A live PostgreSQL 17.12 connection returned SELECT 1. Pytest passed (7 tests).
 7. Added request-scoped SQLAlchemy sessions backed by a process-wide pool. Verified that teardown rolls back uncommitted work after a failure. Pytest passed (8 tests).
 8. Added Alembic and the initial trail schema revision. On PostgreSQL 17.12, upgraded to head, downgraded to base, upgraded again, and confirmed Alembic found no schema drift. Pytest passed (8 tests).
+9. Bundled three sourced Washington trails spanning the Olympic Peninsula, Snoqualmie Valley, and Mount Rainier. The PostgreSQL seed command inserted three records on the first run and zero on the second. Pytest passed (9 tests).

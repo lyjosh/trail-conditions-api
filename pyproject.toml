@@ -26,5 +26,8 @@ dev = [
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+trail_conditions = ["data/*.json"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
