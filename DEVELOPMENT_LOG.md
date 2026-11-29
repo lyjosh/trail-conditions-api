@@ -25,3 +25,4 @@ Entries list completed tasks in order. Remaining work is the unlisted portion of
 4. Added timestamped NWS hourly periods with temperatures, precipitation probability, and wind in metric units. Checked the live SI forecast payload for Rattlesnake Ledge. Pytest: 21 passed.
 5. Added time-bounded NWS observation history with chronological ordering, timestamp deduplication, and bounded same-origin pagination. Pytest: 22 passed.
 6. Integrated USGS 3DEP EPQS for WGS 84 trailhead coordinates and metric elevation. A live Rattlesnake Ledge lookup returned a numeric point elevation. Missing or implausible values remain unreported. Pytest: 26 passed.
+7. Added a fixed 6.5 °C/km lapse-rate estimate for uphill and downhill temperature differences. Missing inputs stay missing. Pytest: 32 passed.
