@@ -30,3 +30,40 @@ async def test_point_reports_missing_grid_links() -> None:
         nws = NWSClient(JsonClient(client), "trail-conditions-test")
         with pytest.raises(UpstreamError, match="grid links"):
             await nws.point(47.4347, -121.7687)
+from datetime import UTC, datetime
+
+
+
+async def test_current_uses_linked_station_and_preserves_missing_values() -> None:
+    def upstream(request: Request) -> Response:
+        if str(request.url) == POINT.stations_url:
+            return Response(
+                200,
+                json={"features": [{"properties": {
+                    "stationIdentifier": "TEST",
+                    "name": "Test Station",
+                    "elevation": {"unitCode": "wmoUnit:m", "value": 481.584},
+                }}]},
+            )
+        assert request.url.path == "/stations/TEST/observations/latest"
+        return Response(200, json={"properties": {
+            "timestamp": "2026-11-29T10:07:00-08:00",
+            "temperature": {"unitCode": "wmoUnit:degC", "value": 5.56},
+            "precipitationLastHour": None,
+            "windSpeed": {"unitCode": "wmoUnit:km_h-1", "value": 8.028},
+            "textDescription": "",
+        }})
+
+    async with AsyncClient(transport=MockTransport(upstream)) as client:
+        nws = NWSClient(JsonClient(client), "trail-conditions-test")
+        station = await nws.station(POINT)
+        assert station is not None
+        assert station.elevation_m == 481.584
+        observation = await nws.current(station)
+
+    assert observation is not None
+    assert observation.observed_at == datetime(2026, 11, 29, 18, 7, tzinfo=UTC)
+    assert observation.temperature_c == 5.56
+    assert observation.wind_speed_kmh == 8.028
+    assert observation.precipitation_last_hour_mm is None
+    assert observation.description is None
