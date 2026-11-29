@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -21,3 +21,11 @@ def list_trails(
 ) -> list[Trail]:
     statement = select(Trail).order_by(Trail.slug).limit(limit).offset(offset)
     return list(session.scalars(statement))
+
+
+@router.get("/{slug}", response_model=TrailRead, responses={404: {"description": "Trail not found"}})
+def get_trail(slug: str, session: Annotated[Session, Depends(get_session)]) -> Trail:
+    trail = session.get(Trail, slug)
+    if trail is None:
+        raise HTTPException(status_code=404, detail="Trail not found")
+    return trail

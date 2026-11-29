@@ -18,3 +18,19 @@ async def test_list_trails_rejects_invalid_pagination(catalog_client: AsyncClien
     response = await catalog_client.get("/trails", params={"limit": 101, "offset": -1})
 
     assert response.status_code == 422
+
+
+async def test_get_trail_by_slug(catalog_client: AsyncClient) -> None:
+    response = await catalog_client.get("/trails/hurricane-hill")
+
+    assert response.status_code == 200
+    trail = response.json()
+    assert trail["name"] == "Hurricane Hill"
+    assert trail["trailhead_elevation_m"] is None
+
+
+async def test_get_missing_trail_returns_404(catalog_client: AsyncClient) -> None:
+    response = await catalog_client.get("/trails/missing-trail")
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Trail not found"}
