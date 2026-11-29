@@ -27,3 +27,4 @@ Entries list completed tasks in order. Remaining work is the unlisted portion of
 6. Integrated USGS 3DEP EPQS for WGS 84 trailhead coordinates and metric elevation. A live Rattlesnake Ledge lookup returned a numeric point elevation. Missing or implausible values remain unreported. Pytest: 26 passed.
 7. Added a fixed 6.5 °C/km lapse-rate estimate for uphill and downhill temperature differences. Missing inputs stay missing. Pytest: 32 passed.
 8. Added recent precipitation totals from non-overlapping hourly observations. Coverage explicitly distinguishes missing, partial, complete, and measured zero. Pytest: 34 passed.
+9. Integrated daily USDA AWDB snow depth and snow water equivalent. Verified live metadata and readings for Waterhole near Hurricane Hill and Paradise near Skyline Trail Loop. Other trails have no snow station mapping. Pytest: 36 passed.
