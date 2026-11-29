@@ -2,7 +2,7 @@ import pytest
 from httpx import AsyncClient, MockTransport, Request, Response
 
 from trail_conditions.http_client import JsonClient, UpstreamError
-from trail_conditions.nws import GridPoint, NWSClient
+from trail_conditions.nws import GridPoint, NWSClient, Station
 
 pytestmark = pytest.mark.anyio
 BASE = "https://api.weather.gov"
@@ -98,3 +98,37 @@ async def test_hourly_requests_si_units_and_normalizes_periods() -> None:
     assert period.precipitation_probability_pct == 0
     assert period.wind_speed_min_kmh == 8.05
     assert period.wind_speed_max_kmh == 16.09
+
+
+async def test_history_follows_pagination_and_deduplicates_in_window() -> None:
+    first_time = "2026-11-29T18:00:00Z"
+    second_time = "2026-11-29T18:30:00Z"
+    next_url = f"{BASE}/stations/TEST/observations?cursor=last"
+
+    def upstream(request: Request) -> Response:
+        if request.url.params.get("cursor") == "last":
+            assert "start" not in request.url.params
+            return Response(200, json={"features": [
+                {"properties": {"timestamp": first_time}},
+                {"properties": {"timestamp": "2026-11-29T17:59:59Z"}},
+            ]})
+        assert request.url.path == "/stations/TEST/observations"
+        assert request.url.params["start"] == "2026-11-29T18:00:00+00:00"
+        assert request.url.params["end"] == "2026-11-29T19:00:00+00:00"
+        return Response(200, json={
+            "features": [
+                {"properties": {"timestamp": second_time}},
+                {"properties": {"timestamp": first_time}},
+            ],
+            "pagination": {"next": next_url},
+        })
+
+    async with AsyncClient(transport=MockTransport(upstream)) as client:
+        nws = NWSClient(JsonClient(client), "trail-conditions-test")
+        history = await nws.history(
+            Station(identifier="TEST", name=None, elevation_m=None),
+            datetime(2026, 11, 29, 18, tzinfo=UTC),
+            datetime(2026, 11, 29, 19, tzinfo=UTC),
+        )
+
+    assert [observation.observed_at.minute for observation in history] == [0, 30]

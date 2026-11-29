@@ -107,6 +107,36 @@ class NWSClient:
             raise UpstreamError("NWS latest observation had no valid timestamp.")
         return observation
 
+    async def history(
+        self, station: Station, start: datetime, end: datetime
+    ) -> list[WeatherObservation]:
+        if start.utcoffset() is None or end.utcoffset() is None or start >= end:
+            raise ValueError("History requires an increasing, timezone-aware time range.")
+        url = f"{NWS_BASE}/stations/{station.identifier}/observations"
+        params: dict[str, str | int | float] | None = {
+            "start": start.astimezone(UTC).isoformat(timespec="seconds"),
+            "end": end.astimezone(UTC).isoformat(timespec="seconds"),
+            "limit": 500,
+        }
+        observations: dict[datetime, WeatherObservation] = {}
+        for _ in range(5):
+            payload = await self._get(url, params=params)
+            features = payload.get("features")
+            if not isinstance(features, list):
+                raise UpstreamError("NWS history response did not provide features.")
+            for feature in features:
+                if not isinstance(feature, dict) or not isinstance(feature.get("properties"), dict):
+                    continue
+                observation = parse_observation(feature["properties"])
+                if observation is not None and start <= observation.observed_at <= end:
+                    observations.setdefault(observation.observed_at, observation)
+            pagination = payload.get("pagination")
+            next_url = pagination.get("next") if isinstance(pagination, dict) else None
+            if not isinstance(next_url, str) or not next_url:
+                return [observations[time] for time in sorted(observations)]
+            url, params = next_url, None
+        raise UpstreamError("NWS observation history exceeded the pagination limit.")
+
     async def hourly(self, point: GridPoint) -> HourlyForecast:
         props = properties(await self._get(point.hourly_url, params={"units": "si"}))
         periods = props.get("periods")

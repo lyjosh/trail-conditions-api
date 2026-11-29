@@ -23,3 +23,4 @@ Entries list completed tasks in order. Remaining work is the unlisted portion of
 2. Integrated the public NWS point lookup with the required User-Agent and restricted follow-up requests to the official HTTPS origin. Verified a live Washington point returned its grid links. Pytest: 19 passed.
 3. Added latest observations from the first usable NWS-listed station, with station identity, observation timestamp, units, and nullable readings. Checked a live response for the Rattlesnake Ledge grid. Pytest: 20 passed.
 4. Added timestamped NWS hourly periods with temperatures, precipitation probability, and wind in metric units. Checked the live SI forecast payload for Rattlesnake Ledge. Pytest: 21 passed.
+5. Added time-bounded NWS observation history with chronological ordering, timestamp deduplication, and bounded same-origin pagination. Pytest: 22 passed.
