@@ -5,3 +5,4 @@ Entries list completed tasks in order. Remaining work is the unlisted portion of
 ## Day 1 · Foundation · November 28, 2026
 
 1. Created the Python package and checked in the roadmap and project instructions. Reviewed Git history and confirmed the checkout was clean. The package has no runtime dependencies yet.
+2. Declared Python 3.12+ and separate runtime and test dependencies. Created a Windows virtual environment with Python 3.13.9 and verified the editable install and dependency consistency with `pip check`.
