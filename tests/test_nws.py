@@ -67,3 +67,34 @@ async def test_current_uses_linked_station_and_preserves_missing_values() -> Non
     assert observation.wind_speed_kmh == 8.028
     assert observation.precipitation_last_hour_mm is None
     assert observation.description is None
+
+
+async def test_hourly_requests_si_units_and_normalizes_periods() -> None:
+    def upstream(request: Request) -> Response:
+        assert request.url.path.endswith("/forecast/hourly")
+        assert request.url.params["units"] == "si"
+        return Response(200, json={"properties": {
+            "updateTime": "2026-11-29T18:20:00Z",
+            "periods": [{
+                "startTime": "2026-11-29T11:00:00-08:00",
+                "endTime": "2026-11-29T12:00:00-08:00",
+                "temperature": 50,
+                "temperatureUnit": "F",
+                "probabilityOfPrecipitation": {"unitCode": "wmoUnit:percent", "value": 0},
+                "windSpeed": "5 to 10 mph",
+                "windDirection": "SE",
+                "shortForecast": "Light Rain",
+            }, {"startTime": "invalid"}],
+        }})
+
+    async with AsyncClient(transport=MockTransport(upstream)) as client:
+        forecast = await NWSClient(JsonClient(client), "trail-conditions-test").hourly(POINT)
+
+    assert forecast.updated_at == datetime(2026, 11, 29, 18, 20, tzinfo=UTC)
+    assert len(forecast.periods) == 1
+    period = forecast.periods[0]
+    assert period.starts_at == datetime(2026, 11, 29, 19, tzinfo=UTC)
+    assert period.temperature_c == 10
+    assert period.precipitation_probability_pct == 0
+    assert period.wind_speed_min_kmh == 8.05
+    assert period.wind_speed_max_kmh == 16.09

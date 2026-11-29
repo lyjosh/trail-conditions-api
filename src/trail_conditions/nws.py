@@ -34,6 +34,22 @@ class WeatherObservation(BaseModel):
     precipitation_last_hour_mm: float | None
 
 
+class ForecastPeriod(BaseModel):
+    starts_at: datetime
+    ends_at: datetime
+    temperature_c: float | None
+    precipitation_probability_pct: float | None
+    wind_speed_min_kmh: float | None
+    wind_speed_max_kmh: float | None
+    wind_direction: str | None
+    description: str | None
+
+
+class HourlyForecast(BaseModel):
+    updated_at: datetime | None
+    periods: list[ForecastPeriod]
+
+
 class NWSClient:
     def __init__(self, http: JsonClient, user_agent: str) -> None:
         self._http = http
@@ -91,6 +107,20 @@ class NWSClient:
             raise UpstreamError("NWS latest observation had no valid timestamp.")
         return observation
 
+    async def hourly(self, point: GridPoint) -> HourlyForecast:
+        props = properties(await self._get(point.hourly_url, params={"units": "si"}))
+        periods = props.get("periods")
+        if not isinstance(periods, list):
+            raise UpstreamError("NWS hourly forecast did not provide periods.")
+        forecast = [parse_forecast_period(period) for period in periods if isinstance(period, dict)]
+        return HourlyForecast(
+            updated_at=utc_timestamp(props.get("updateTime")),
+            periods=sorted(
+                (period for period in forecast if period is not None),
+                key=lambda period: period.starts_at,
+            ),
+        )
+
 
 def properties(payload: dict[str, Any]) -> dict[str, Any]:
     props = payload.get("properties")
@@ -129,4 +159,45 @@ def parse_observation(props: dict[str, Any]) -> WeatherObservation | None:
         wind_speed_kmh=quantity(props.get("windSpeed"), "km_h-1"),
         description=description if isinstance(description, str) and description else None,
         precipitation_last_hour_mm=quantity(props.get("precipitationLastHour"), "mm"),
+    )
+
+
+def wind_speed_range(value: object) -> tuple[float | None, float | None]:
+    if not isinstance(value, str):
+        return None, None
+    if value.strip().casefold() == "calm":
+        return 0.0, 0.0
+    match = fullmatch(r"(\d+)(?:\s+to\s+(\d+))?\s+(km/h|mph)", value.strip())
+    if match is None:
+        return None, None
+    first, second, unit = match.groups()
+    factor = 1.609344 if unit == "mph" else 1.0
+    return round(int(first) * factor, 2), round(int(second or first) * factor, 2)
+
+
+def parse_forecast_period(props: dict[str, Any]) -> ForecastPeriod | None:
+    start = utc_timestamp(props.get("startTime"))
+    end = utc_timestamp(props.get("endTime"))
+    if start is None or end is None or end <= start:
+        return None
+    temperature = props.get("temperature")
+    unit = props.get("temperatureUnit")
+    temperature_c = None
+    if type(temperature) in (int, float) and isfinite(temperature):
+        if unit == "C":
+            temperature_c = float(temperature)
+        elif unit == "F":
+            temperature_c = round((temperature - 32) * 5 / 9, 2)
+    probability = quantity(props.get("probabilityOfPrecipitation"), "percent")
+    minimum, maximum = wind_speed_range(props.get("windSpeed"))
+    direction, description = props.get("windDirection"), props.get("shortForecast")
+    return ForecastPeriod(
+        starts_at=start,
+        ends_at=end,
+        temperature_c=temperature_c,
+        precipitation_probability_pct=probability if probability is not None and 0 <= probability <= 100 else None,
+        wind_speed_min_kmh=minimum,
+        wind_speed_max_kmh=maximum,
+        wind_direction=direction if isinstance(direction, str) and direction else None,
+        description=description if isinstance(description, str) and description else None,
     )
