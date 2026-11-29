@@ -10,9 +10,9 @@ from pydantic import BaseModel
 
 from trail_conditions.elevation import ElevationClient
 from trail_conditions.http_client import UpstreamError
-from trail_conditions.models import Trail
 from trail_conditions.nws import HourlyForecast, NWSClient, Station, WeatherObservation
 from trail_conditions.precipitation import PrecipitationSummary, summarize_precipitation
+from trail_conditions.schemas import TrailRead
 from trail_conditions.snowpack import SnowpackClient, SnowpackReading, TRAIL_SNOW_STATIONS
 from trail_conditions.temperature import STANDARD_LAPSE_RATE_C_PER_KM, adjust_temperature_c
 
@@ -60,7 +60,7 @@ class WeatherService:
         self._elevation = elevation
         self._snowpack = snowpack
 
-    async def weather(self, trail: Trail, as_of: datetime) -> TrailWeather:
+    async def weather(self, trail: TrailRead, as_of: datetime) -> TrailWeather:
         if as_of.utcoffset() is None:
             raise ValueError("A weather snapshot requires a timezone-aware timestamp.")
         end = as_of.astimezone(UTC).replace(microsecond=0)
@@ -104,18 +104,18 @@ class WeatherService:
             unavailable_components=sorted(unavailable),
         )
 
-    async def forecast(self, trail: Trail) -> TrailForecast:
+    async def forecast(self, trail: TrailRead) -> TrailForecast:
         point = await self._nws.point(trail.latitude, trail.longitude)
         forecast = await self._nws.hourly(point)
         return TrailForecast(
             trail_slug=trail.slug, updated_at=forecast.updated_at, periods=forecast.periods
         )
 
-    async def _station(self, trail: Trail) -> Station | None:
+    async def _station(self, trail: TrailRead) -> Station | None:
         point = await self._nws.point(trail.latitude, trail.longitude)
         return await self._nws.station(point)
 
-    async def _recent_snowpack(self, trail: Trail, as_of: datetime) -> SnowpackReading | None:
+    async def _recent_snowpack(self, trail: TrailRead, as_of: datetime) -> SnowpackReading | None:
         station = TRAIL_SNOW_STATIONS.get(trail.slug)
         if station is None:
             return None
@@ -133,7 +133,7 @@ async def optional(
 
 
 def estimate_temperatures(
-    trail: Trail,
+    trail: TrailRead,
     station: Station | None,
     current: WeatherObservation | None,
     elevation: TrailheadElevation | None,

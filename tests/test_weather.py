@@ -5,7 +5,6 @@ from httpx import AsyncClient, MockTransport, Request, Response
 
 from trail_conditions.elevation import ElevationClient
 from trail_conditions.http_client import JsonClient
-from trail_conditions.models import Trail
 from trail_conditions.nws import NWSClient
 from trail_conditions.seed import load_trails
 from trail_conditions.snowpack import SnowpackClient
@@ -14,7 +13,7 @@ from trail_conditions.weather import WeatherService
 
 @pytest.mark.anyio
 async def test_weather_marks_provider_failures_and_uses_catalog_elevation() -> None:
-    trail = Trail(**next(row for row in load_trails() if row.slug == "rattlesnake-ledge").model_dump(mode="json"))
+    trail = next(row for row in load_trails() if row.slug == "rattlesnake-ledge")
     requests: set[str] = set()
 
     def upstream(request: Request) -> Response:

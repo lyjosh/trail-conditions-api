@@ -14,4 +14,9 @@ async def test_openapi_is_available() -> None:
     assert response.status_code == 200
     document = response.json()
     assert document["info"]["title"] == "Trail Conditions API"
-    assert set(document["paths"]) >= {"/trails", "/trails/{slug}"}
+    assert set(document["paths"]) >= {
+        "/trails",
+        "/trails/{slug}",
+        "/trails/{slug}/weather",
+        "/trails/{slug}/forecast",
+    }

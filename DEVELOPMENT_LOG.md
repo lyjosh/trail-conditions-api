@@ -29,3 +29,4 @@ Entries list completed tasks in order. Remaining work is the unlisted portion of
 8. Added recent precipitation totals from non-overlapping hourly observations. Coverage explicitly distinguishes missing, partial, complete, and measured zero. Pytest: 34 passed.
 9. Integrated daily USDA AWDB snow depth and snow water equivalent. Verified live metadata and readings for Waterhole near Hurricane Hill and Paradise near Skyline Trail Loop. Other trails have no snow station mapping. Pytest: 36 passed.
 10. Composed provider results into typed weather and forecast inputs with UTC timestamps, metric units, explicit source failures, labeled temperature estimates, and a documented catalog elevation fallback. Pytest: 37 passed.
+11. Exposed weather and forecast routes with a lifespan-managed HTTP client. Catalog reads release the database connection before provider requests. Unknown trails return 404 and upstream forecast failures return 502. Pytest: 38 passed.

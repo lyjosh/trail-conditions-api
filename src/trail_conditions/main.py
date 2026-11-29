@@ -1,19 +1,43 @@
 """FastAPI entry point."""
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from importlib.metadata import version
 
 from fastapi import FastAPI
+from httpx import AsyncClient
 
+from trail_conditions.config import get_settings
+from trail_conditions.elevation import ElevationClient
+from trail_conditions.http_client import JsonClient
+from trail_conditions.nws import NWSClient
+from trail_conditions.snowpack import SnowpackClient
 from trail_conditions.trails import router as trails_router
+from trail_conditions.weather import WeatherService
+from trail_conditions.weather_routes import router as weather_router
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    async with AsyncClient(timeout=10.0) as client:
+        http = JsonClient(client)
+        app.state.weather_service = WeatherService(
+            NWSClient(http, get_settings().nws_user_agent),
+            ElevationClient(http),
+            SnowpackClient(http),
+        )
+        yield
 
 
 def create_app() -> FastAPI:
     app = FastAPI(
         title="Trail Conditions API",
         version=version("trail-conditions-api"),
-        description="Washington hiking trail information.",
+        description="Washington hiking trail information and nearby weather data.",
+        lifespan=lifespan,
     )
     app.include_router(trails_router)
+    app.include_router(weather_router)
     return app
 
 

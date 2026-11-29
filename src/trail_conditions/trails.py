@@ -24,8 +24,10 @@ def list_trails(
 
 
 @router.get("/{slug}", response_model=TrailRead, responses={404: {"description": "Trail not found"}})
-def get_trail(slug: str, session: Annotated[Session, Depends(get_session)]) -> Trail:
-    trail = session.get(Trail, slug)
-    if trail is None:
-        raise HTTPException(status_code=404, detail="Trail not found")
-    return trail
+def get_trail(slug: str, session: Annotated[Session, Depends(get_session)]) -> TrailRead:
+    # Release the database connection before weather endpoints make network requests.
+    with session.begin():
+        trail = session.get(Trail, slug)
+        if trail is None:
+            raise HTTPException(status_code=404, detail="Trail not found")
+        return TrailRead.model_validate(trail)
