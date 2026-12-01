@@ -8,9 +8,11 @@ from typing import Literal
 from pydantic import BaseModel
 
 from trail_conditions.nws import WeatherObservation
+from trail_conditions.precipitation import PrecipitationSummary
 from trail_conditions.temperature import adjust_temperature_c
 
 TemperatureBand = Literal["freezing", "near_freezing", "above_freezing", "unknown"]
+RiskLevel = Literal["low", "moderate", "high", "unknown"]
 MAX_TEMPERATURE_GAP = timedelta(hours=3)
 
 
@@ -33,6 +35,7 @@ class FreezeThawSignal(BaseModel):
     comparable_pairs: int
     thaws: int
     refreezes: int
+    freezing_samples: int
 
 
 def detect_freeze_thaw(
@@ -40,7 +43,7 @@ def detect_freeze_thaw(
     station_elevation_m: float | None,
     target_elevation_m: float | None,
 ) -> FreezeThawSignal:
-    pairs = thaws = refreezes = 0
+    pairs = thaws = refreezes = freezing_samples = 0
     previous: tuple[datetime, bool] | None = None
     for sample in sorted(history, key=lambda item: item.observed_at):
         celsius = adjust_temperature_c(sample.temperature_c, station_elevation_m, target_elevation_m)
@@ -57,4 +60,31 @@ def detect_freeze_thaw(
                 thaws += int(was_frozen and not frozen)
                 refreezes += int(not was_frozen and frozen)
         previous = (sample.observed_at, frozen)
-    return FreezeThawSignal(comparable_pairs=pairs, thaws=thaws, refreezes=refreezes)
+        freezing_samples += int(frozen)
+    return FreezeThawSignal(
+        comparable_pairs=pairs, thaws=thaws, refreezes=refreezes, freezing_samples=freezing_samples
+    )
+
+
+class HazardRisk(BaseModel):
+    level: RiskLevel
+    reason: str
+
+
+def assess_ice(
+    temperature: TemperatureSignal, freeze_thaw: FreezeThawSignal, precipitation: PrecipitationSummary
+) -> HazardRisk:
+    wet = precipitation.measured_mm is not None and precipitation.measured_mm > 0
+    if wet and freeze_thaw.refreezes and temperature.band == "freezing":
+        return HazardRisk(level="high", reason="Recent station precipitation, estimated refreezing, and freezing air.")
+    if wet and (freeze_thaw.refreezes or temperature.band in ("freezing", "near_freezing")):
+        return HazardRisk(level="moderate", reason="Recent station precipitation and a freezing or refreezing signal.")
+    if (
+        temperature.band == "above_freezing"
+        and freeze_thaw.comparable_pairs
+        and not freeze_thaw.freezing_samples
+        and precipitation.complete
+        and precipitation.measured_mm == 0
+    ):
+        return HazardRisk(level="low", reason="Comparable adjusted readings were above freezing and the station reported a dry window.")
+    return HazardRisk(level="unknown", reason="Temperature and moisture evidence are insufficient to assess ice.")

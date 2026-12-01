@@ -2,8 +2,15 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from trail_conditions.condition_rules import TemperatureBand, analyze_temperature, detect_freeze_thaw
+from trail_conditions.condition_rules import (
+    FreezeThawSignal,
+    TemperatureBand,
+    analyze_temperature,
+    assess_ice,
+    detect_freeze_thaw,
+)
 from trail_conditions.nws import WeatherObservation
+from trail_conditions.precipitation import PrecipitationSummary
 
 START = datetime(2026, 11, 30, tzinfo=UTC)
 
@@ -44,3 +51,26 @@ def test_freeze_thaw_has_no_comparable_pairs_without_elevation() -> None:
 
     assert signal.comparable_pairs == 0
     assert signal.thaws == signal.refreezes == 0
+
+
+def precipitation(millimeters: float | None, *, complete: bool = False) -> PrecipitationSummary:
+    return PrecipitationSummary(
+        starts_at=START,
+        ends_at=START + timedelta(days=1),
+        measured_mm=millimeters,
+        measured_hours=24 if complete else int(millimeters is not None),
+        complete=complete,
+    )
+
+
+def test_ice_risk_combines_moisture_and_refreezing() -> None:
+    cycle = FreezeThawSignal(comparable_pairs=2, thaws=0, refreezes=1, freezing_samples=1)
+    assert assess_ice(analyze_temperature(-1), cycle, precipitation(2)).level == "high"
+    assert assess_ice(analyze_temperature(1), cycle, precipitation(2)).level == "moderate"
+    assert assess_ice(analyze_temperature(-1), cycle, precipitation(None)).level == "unknown"
+
+
+def test_low_ice_risk_requires_warm_readings_and_complete_dry_coverage() -> None:
+    warm = FreezeThawSignal(comparable_pairs=2, thaws=0, refreezes=0, freezing_samples=0)
+    assert assess_ice(analyze_temperature(8), warm, precipitation(0, complete=True)).level == "low"
+    assert assess_ice(analyze_temperature(8), warm, precipitation(0)).level == "unknown"
