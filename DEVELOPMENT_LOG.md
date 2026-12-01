@@ -54,3 +54,4 @@ Entries list completed tasks in order. Remaining work is the unlisted portion of
 3. Added a moving-time estimate with a configurable horizontal pace and one hour per 600 meters of cumulative ascent. Pytest: 80 passed.
 4. Added a same-day start window with a 30-minute buffer at sunrise and sunset. The window is absent when the estimated duration cannot fit. Pytest: 81 passed.
 5. Added baseline layers and weather protection plus extra insulation for cold or incomplete route temperature evidence. Pytest: 84 passed.
+6. Added basic navigation, illumination, and supplies with condition-triggered traction or footwear suggestions. Pytest: 86 passed.

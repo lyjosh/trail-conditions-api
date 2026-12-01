@@ -5,7 +5,7 @@ import pytest
 from trail_conditions.conditions import TrailConditions, estimate_conditions
 from trail_conditions.nws import Station, WeatherObservation
 from trail_conditions.precipitation import summarize_precipitation
-from trail_conditions.recommendations import clothing_recommendations
+from trail_conditions.recommendations import clothing_recommendations, equipment_recommendations
 from trail_conditions.weather import TrailheadElevation, TrailWeather
 
 AS_OF = datetime(2026, 12, 1, 18, tzinfo=UTC)
@@ -47,3 +47,17 @@ def test_clothing_suggestions_use_route_temperature_and_unknowns(
     items = [item.item for item in clothing_recommendations(conditions_at(temperature))]
     assert items[:2] == ["Moisture-wicking layers", "Waterproof windproof shell"]
     assert items[2:] == ([extra] if extra else [])
+
+
+def test_equipment_suggestions_add_traction_and_tread_for_elevated_surface_risks() -> None:
+    items = {item.item for item in equipment_recommendations(conditions_at(5))}
+    assert "Headlamp and spare batteries" in items
+    assert "Traction suited to the terrain" in items
+    assert "Footwear with good tread" in items
+
+
+def test_equipment_suggestions_preserve_basics_when_surfaces_are_unknown() -> None:
+    items = {item.item for item in equipment_recommendations(conditions_at(None))}
+    assert "Offline map and backup navigation" in items
+    assert "Traction suited to the terrain" not in items
+    assert "Footwear with good tread" not in items
