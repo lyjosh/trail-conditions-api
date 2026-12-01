@@ -136,3 +136,23 @@ def assess_mud(
     ):
         return HazardRisk(level="low", reason="The station reported a dry window and the available readings showed no recent thaw.")
     return HazardRisk(level="unknown", reason="Recent moisture or thaw evidence is insufficient to assess mud.")
+
+
+class WindExposure(BaseModel):
+    station_wind_speed_kmh: float | None
+    station_wind_gust_kmh: float | None
+    risk: HazardRisk
+
+
+def assess_wind(observation: WeatherObservation | None) -> WindExposure:
+    sustained = observation.wind_speed_kmh if observation is not None else None
+    gust = observation.wind_gust_kmh if observation is not None else None
+    if (sustained is not None and sustained >= 50) or (gust is not None and gust >= 65):
+        risk = HazardRisk(level="high", reason="The nearby weather station reported strong winds.")
+    elif (sustained is not None and sustained >= 30) or (gust is not None and gust >= 40):
+        risk = HazardRisk(level="moderate", reason="The nearby weather station reported elevated winds.")
+    elif sustained is not None and gust is not None:
+        risk = HazardRisk(level="low", reason="The station reported winds below the model thresholds.")
+    else:
+        risk = HazardRisk(level="unknown", reason="Recent sustained wind or gust measurements are missing.")
+    return WindExposure(station_wind_speed_kmh=sustained, station_wind_gust_kmh=gust, risk=risk)

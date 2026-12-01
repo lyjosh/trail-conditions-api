@@ -9,6 +9,7 @@ from trail_conditions.condition_rules import (
     assess_ice,
     assess_mud,
     assess_snow,
+    assess_wind,
     detect_freeze_thaw,
 )
 from trail_conditions.nws import WeatherObservation
@@ -104,3 +105,15 @@ def test_mud_risk_accounts_for_rain_and_possible_snowmelt() -> None:
     assert assess_mud(warm, thaw, precipitation(1), None).level == "moderate"
     assert assess_mud(warm, thaw, precipitation(None), snow(20, None)).level == "moderate"
     assert assess_mud(analyze_temperature(-3), thaw, precipitation(10), None).level == "unknown"
+
+
+@pytest.mark.parametrize(
+    "sustained,gust,level",
+    [(50, None, "high"), (None, 65, "high"), (30, None, "moderate"),
+     (12, 40, "moderate"), (0, 0, "low"), (12, None, "unknown")],
+)
+def test_wind_exposure_uses_available_station_measurements(
+    sustained: float | None, gust: float | None, level: str
+) -> None:
+    observation = sample(1, 4).model_copy(update={"wind_speed_kmh": sustained, "wind_gust_kmh": gust})
+    assert assess_wind(observation).risk.level == level

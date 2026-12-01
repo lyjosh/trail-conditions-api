@@ -30,6 +30,7 @@ class WeatherObservation(BaseModel):
     observed_at: datetime
     temperature_c: float | None
     wind_speed_kmh: float | None
+    wind_gust_kmh: float | None = None
     description: str | None
     precipitation_last_hour_mm: float | None
 
@@ -187,6 +188,7 @@ def parse_observation(props: dict[str, Any]) -> WeatherObservation | None:
         observed_at=observed_at,
         temperature_c=quantity(props.get("temperature"), "degC"),
         wind_speed_kmh=quantity(props.get("windSpeed"), "km_h-1"),
+        wind_gust_kmh=quantity(props.get("windGust"), "km_h-1"),
         description=description if isinstance(description, str) and description else None,
         precipitation_last_hour_mm=quantity(props.get("precipitationLastHour"), "mm"),
     )

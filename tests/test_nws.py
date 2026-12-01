@@ -51,6 +51,7 @@ async def test_current_uses_linked_station_and_preserves_missing_values() -> Non
             "temperature": {"unitCode": "wmoUnit:degC", "value": 5.56},
             "precipitationLastHour": None,
             "windSpeed": {"unitCode": "wmoUnit:km_h-1", "value": 8.028},
+            "windGust": {"unitCode": "wmoUnit:km_h-1", "value": 18.0},
             "textDescription": "",
         }})
 
@@ -65,6 +66,7 @@ async def test_current_uses_linked_station_and_preserves_missing_values() -> Non
     assert observation.observed_at == datetime(2026, 11, 29, 18, 7, tzinfo=UTC)
     assert observation.temperature_c == 5.56
     assert observation.wind_speed_kmh == 8.028
+    assert observation.wind_gust_kmh == 18.0
     assert observation.precipitation_last_hour_mm is None
     assert observation.description is None
 
