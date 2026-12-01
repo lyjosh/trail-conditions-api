@@ -38,3 +38,4 @@ Entries list completed tasks in order. Remaining work is the unlisted portion of
 2. Added explicit freezing, near-freezing, above-freezing, and unknown air-temperature bands using Celsius. Pytest: 47 passed.
 3. Added elevation-adjusted thaw and refreeze counts. A half-degree deadband limits noise, and readings over three hours apart do not establish a transition. Pytest: 49 passed.
 4. Estimated ice from adjusted near-freezing or refreezing air and measured station precipitation. Missing moisture or incomplete dry coverage cannot establish low ice risk. Pytest: 51 passed.
+5. Added snow assessment using nearby SNOTEL depth and water equivalent with adjusted air temperature at the evaluation location. Missing or partial readings are never treated as zero. Pytest: 52 passed.

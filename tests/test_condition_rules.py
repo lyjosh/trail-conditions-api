@@ -7,10 +7,12 @@ from trail_conditions.condition_rules import (
     TemperatureBand,
     analyze_temperature,
     assess_ice,
+    assess_snow,
     detect_freeze_thaw,
 )
 from trail_conditions.nws import WeatherObservation
 from trail_conditions.precipitation import PrecipitationSummary
+from trail_conditions.snowpack import SnowpackReading
 
 START = datetime(2026, 11, 30, tzinfo=UTC)
 
@@ -74,3 +76,21 @@ def test_low_ice_risk_requires_warm_readings_and_complete_dry_coverage() -> None
     warm = FreezeThawSignal(comparable_pairs=2, thaws=0, refreezes=0, freezing_samples=0)
     assert assess_ice(analyze_temperature(8), warm, precipitation(0, complete=True)).level == "low"
     assert assess_ice(analyze_temperature(8), warm, precipitation(0)).level == "unknown"
+
+
+def snow(depth: float | None, water: float | None) -> SnowpackReading:
+    return SnowpackReading(
+        station_triplet="679:WA:SNTL",
+        station_name="Paradise",
+        observed_on=START.date(),
+        snow_depth_mm=depth,
+        snow_water_equivalent_mm=water,
+    )
+
+
+def test_snow_risk_distinguishes_reported_snow_and_missing_snowpack() -> None:
+    assert assess_snow(analyze_temperature(1), snow(100, None)).level == "high"
+    assert assess_snow(analyze_temperature(8), snow(100, None)).level == "moderate"
+    assert assess_snow(analyze_temperature(8), snow(0, 0)).level == "low"
+    assert assess_snow(analyze_temperature(8), snow(0, None)).level == "unknown"
+    assert assess_snow(analyze_temperature(-4), None).level == "unknown"

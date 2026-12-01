@@ -9,6 +9,7 @@ from pydantic import BaseModel
 
 from trail_conditions.nws import WeatherObservation
 from trail_conditions.precipitation import PrecipitationSummary
+from trail_conditions.snowpack import SnowpackReading
 from trail_conditions.temperature import adjust_temperature_c
 
 TemperatureBand = Literal["freezing", "near_freezing", "above_freezing", "unknown"]
@@ -88,3 +89,24 @@ def assess_ice(
     ):
         return HazardRisk(level="low", reason="Comparable adjusted readings were above freezing and the station reported a dry window.")
     return HazardRisk(level="unknown", reason="Temperature and moisture evidence are insufficient to assess ice.")
+
+
+def has_nearby_snow(snowpack: SnowpackReading | None) -> bool:
+    return snowpack is not None and any(
+        amount is not None and amount > 0
+        for amount in (snowpack.snow_depth_mm, snowpack.snow_water_equivalent_mm)
+    )
+
+
+def assess_snow(temperature: TemperatureSignal, snowpack: SnowpackReading | None) -> HazardRisk:
+    if snowpack is None:
+        return HazardRisk(level="unknown", reason="No recent nearby snow station reading is available.")
+    depth, water = snowpack.snow_depth_mm, snowpack.snow_water_equivalent_mm
+    substantial_snow = (depth is not None and depth >= 100) or (water is not None and water >= 25)
+    if substantial_snow and temperature.band in ("freezing", "near_freezing"):
+        return HazardRisk(level="high", reason="The nearby station reported snowpack and estimated air is near or below freezing.")
+    if has_nearby_snow(snowpack):
+        return HazardRisk(level="moderate", reason="The nearby snow station reported snowpack.")
+    if depth == 0 and water == 0 and temperature.band == "above_freezing":
+        return HazardRisk(level="low", reason="The nearby station reported zero depth and water equivalent, with above-freezing estimated air.")
+    return HazardRisk(level="unknown", reason="Snowpack or air-temperature evidence is incomplete.")
