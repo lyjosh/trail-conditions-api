@@ -1,10 +1,10 @@
 # Trail Conditions API
 
-A FastAPI service for Washington hiking trails. It serves a PostgreSQL-backed trail catalog, nearby weather observations, hourly forecasts, elevation and surface condition estimates, and available snowpack readings. The remaining trip-planning and production features are in the [roadmap](ROADMAP.md).
+A FastAPI service for Washington hiking trails. It serves a spatial trail catalog, weather observations and forecasts, estimated trail conditions, and same-day trip planning. See the [roadmap](ROADMAP.md) for the remaining production work.
 
 ## Local setup
 
-Install Python 3.12 or newer and PostgreSQL. From the repository root, create and activate a virtual environment.
+Install Python 3.12 or newer and PostgreSQL with PostGIS. From the repository root, create and activate a virtual environment.
 
 ```sh
 python -m venv .venv
@@ -23,6 +23,8 @@ In `psql` as a local PostgreSQL administrator, create the application role and d
 CREATE ROLE trail_conditions LOGIN;
 \password trail_conditions
 CREATE DATABASE trail_conditions OWNER trail_conditions;
+\connect trail_conditions
+CREATE EXTENSION IF NOT EXISTS postgis;
 ```
 
 Copy `.env.example` to `.env` and set `TRAIL_DATABASE_URL` to the local database URL. URL-encode any reserved characters in the password. Then run the migrations, load the starter catalog, and start the server.
@@ -40,18 +42,25 @@ The seed command can be rerun safely. It inserts only slugs missing from the dat
 | Request | Result |
 | --- | --- |
 | `GET /trails?limit=20&offset=0` | Trails in slug order. The default page size is 50 and the maximum is 100. |
+| `GET /trails/nearby?latitude=47.4347&longitude=-121.7687&radius_km=25` | Trailheads within the radius, nearest first. The radius defaults to 25 km and accepts up to 200 km. |
 | `GET /trails/rattlesnake-ledge` | One trail by slug. Unknown slugs return HTTP 404. |
 | `GET /trails/skyline-trail-loop/weather` | Latest station observation, 24-hour history and precipitation coverage, trailhead elevation, temperature estimates, and nearby snowpack where mapped. |
 | `GET /trails/skyline-trail-loop/forecast` | Hourly NWS grid forecast with its update time. Returns HTTP 502 if NWS cannot provide a forecast. |
 | `GET /trails/skyline-trail-loop/conditions` | Estimated ice, snow, and mud risk at the trailhead and high point, plus nearby wind, data freshness, and confidence. |
+| `GET /trails/skyline-trail-loop/recommendations?pace_kmh=4` | Same-day daylight and hiking duration estimates, a suggested start window when supported, and clothing and equipment suggestions. |
+| `GET /trails/hurricane-hill/accessibility` | Published vehicle road status for mapped trailheads. |
 | `GET /docs` | Interactive API documentation. |
 
 Coordinates use WGS 84 and refer to the trailhead. Distances are total route lengths in kilometers. Elevations and cumulative gain are in meters. An unknown absolute elevation is represented by `null`.
+
+Use `region`, `max_distance_km`, and `max_elevation_gain_m` to filter `GET /trails`. Use `sort_by` with `slug`, `name`, `distance`, or `elevation_gain`, and `sort_order=asc` or `desc`. Nearby searches in PostGIS use geodesic distances to trailheads, returned as `trailhead_distance_km`.
 
 ```sh
 curl http://127.0.0.1:8000/trails/skyline-trail-loop/weather
 curl http://127.0.0.1:8000/trails/skyline-trail-loop/forecast
 curl http://127.0.0.1:8000/trails/skyline-trail-loop/conditions
+curl http://127.0.0.1:8000/trails/skyline-trail-loop/recommendations
+curl http://127.0.0.1:8000/trails/hurricane-hill/accessibility
 ```
 
 ## Weather, elevation, and snowpack sources
@@ -73,6 +82,12 @@ The conditions response describes a weather-based estimate for the latest snapsh
 
 `overall` reflects the strongest hazard signal. With no elevated hazard signal, any unknown risk produces `insufficient_data`. Current station readings older than three hours and snowpack older than two Pacific calendar days are shown as stale and excluded as current evidence. Confidence reflects the number of assessed hazards, source freshness, and measured precipitation coverage. Even with complete inputs, confidence is capped at `moderate` because surface conditions are inferred.
 
+## Same-day planning and vehicle access
+
+The recommendation uses the current Pacific date. Astral estimates sunrise and sunset using the trailhead coordinates and an unobstructed horizon. Moving time assumes 4 km/h by default and adds one hour per 600 m of ascent. The `pace_kmh` query parameter accepts 1–8 km/h. The start window leaves 30 minutes after sunrise and before sunset. A reported vehicle closure, high estimated condition concern, or insufficient daylight can leave the window empty. The response includes the supporting conditions and access reports. [Astral documentation](https://astral.readthedocs.io/en/latest/) · [NPS Ten Essentials](https://www.nps.gov/articles/10essentials.htm)
+
+Vehicle access uses the NPS road tables for Hurricane Hill and Skyline Trail Loop. Reports retain the agency's published text and available update dates. Variable status includes gate schedules and conditional openings. Unsupported routes or missing records return unknown status, with a source link where available. The access endpoint covers vehicle approaches to the trailhead. [Olympic road conditions](https://www.nps.gov/olym/planyourvisit/current-road-conditions.htm) · [Mount Rainier road status](https://www.nps.gov/mora/planyourvisit/road-status.htm)
+
 ## Starter catalog sources
 
 - Hurricane Hill route distance and gain come from the National Park Service. Trailhead coordinates and high point come from the Washington Trails Association. [NPS hiking guide](https://www.nps.gov/olym/planyourvisit/day-hiking-at-olympic.htm) · [WTA trail guide](https://www.wta.org/go-hiking/hikes/hurricane-hill)
@@ -85,4 +100,4 @@ The conditions response describes a weather-based estimate for the latest snapsh
 python -m pytest
 ```
 
-The endpoint tests use an in-memory database and exercise provider integrations through mock HTTP responses. To check the migrated schema against the SQLAlchemy models on PostgreSQL, run `python -m alembic check` after applying migrations.
+Most endpoint tests use an in-memory database and mock HTTP providers. Set `TRAIL_TEST_POSTGIS_URL` to a migrated PostgreSQL/PostGIS URL to include the nearby endpoint integration test. It uses a temporary table seeded from the bundled catalog. To check the migrated schema against the SQLAlchemy models, run `python -m alembic check` after applying migrations.
