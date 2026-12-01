@@ -27,7 +27,7 @@ async def test_unknown_weather_trail_and_forecast_upstream_error(
     assert failed.json() == {"detail": "NWS forecast unavailable"}
     assert requested == ["/points/47.9766,-123.5178"]
     assert outbound.is_closed
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 
 
@@ -61,7 +61,7 @@ async def test_weather_and_forecast_combine_provider_responses(
             }}]})
         if url.path == "/stations/TEST/observations/latest":
             return Response(200, json={"properties": {
-                "timestamp": "2026-11-29T19:00:00Z",
+                "timestamp": (datetime.now(UTC) - timedelta(minutes=1)).isoformat(),
                 "temperature": {"unitCode": "wmoUnit:degC", "value": 10},
             }})
         if url.path == "/stations/TEST/observations":
@@ -89,6 +89,7 @@ async def test_weather_and_forecast_combine_provider_responses(
     async with catalog_app.router.lifespan_context(catalog_app):
         weather = await catalog_client.get("/trails/skyline-trail-loop/weather")
         forecast = await catalog_client.get("/trails/skyline-trail-loop/forecast")
+        conditions = await catalog_client.get("/trails/skyline-trail-loop/conditions")
 
     assert weather.status_code == 200
     snapshot = weather.json()
@@ -105,3 +106,13 @@ async def test_weather_and_forecast_combine_provider_responses(
     assert payload["source"] == "nws"
     assert payload["updated_at"] == "2026-11-29T19:00:00Z"
     assert payload["periods"][0]["precipitation_probability_pct"] == 40
+
+    assert conditions.status_code == 200
+    estimate = conditions.json()
+    assert estimate["data_kind"] == "estimate"
+    assert estimate["overall"] == "elevated_concern"
+    assert estimate["trailhead"]["air_temperature"]["celsius"] == 3.5
+    assert estimate["high_point"]["air_temperature"]["celsius"] == 0.8
+    assert estimate["high_point"]["ice"]["level"] == "moderate"
+    assert estimate["data_freshness"]["current_observation"]["status"] == "fresh"
+    assert estimate["confidence"]["level"] == "low"

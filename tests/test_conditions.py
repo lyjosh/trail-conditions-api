@@ -2,6 +2,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
+from trail_conditions.condition_quality import Freshness, station_freshness
 from trail_conditions.condition_rules import RiskLevel
 from trail_conditions.conditions import ConditionClass, classify_conditions, estimate_conditions
 from trail_conditions.nws import Station, WeatherObservation
@@ -119,3 +120,53 @@ def test_stale_current_and_snow_are_reported_but_excluded(empty_weather: TrailWe
     assert estimate.high_point.snow.level == "unknown"
     assert estimate.nearby_wind_exposure.risk.level == "unknown"
     assert estimate.confidence.level == "unknown"
+
+
+@pytest.mark.parametrize(
+    "age,status",
+    [
+        (None, "missing"),
+        (timedelta(seconds=-1), "future"),
+        (timedelta(hours=3), "fresh"),
+        (timedelta(hours=3, seconds=1), "stale"),
+    ],
+)
+def test_station_freshness_boundary(age: timedelta | None, status: Freshness) -> None:
+    timestamp = AS_OF - age if age is not None else None
+    assert station_freshness(timestamp, AS_OF).status == status
+
+
+def test_complete_warm_dry_evidence_supports_moderate_confidence(empty_weather: TrailWeather) -> None:
+    readings = [
+        WeatherObservation(
+            observed_at=AS_OF - timedelta(hours=hour),
+            temperature_c=15,
+            wind_speed_kmh=10,
+            wind_gust_kmh=15,
+            description=None,
+            precipitation_last_hour_mm=0,
+        )
+        for hour in range(24)
+    ]
+    weather = empty_weather.model_copy(update={
+        "station": Station(identifier="TEST", name=None, elevation_m=500),
+        "current_station_observation": readings[0],
+        "station_history": readings,
+        "station_precipitation_24h": summarize_precipitation(readings, AS_OF - timedelta(days=1), AS_OF),
+        "trailhead_elevation": TrailheadElevation(meters=500, source="usgs_epqs"),
+        "nearby_snowpack": SnowpackReading(
+            station_triplet="679:WA:SNTL",
+            station_name="Paradise",
+            observed_on=AS_OF.date(),
+            snow_depth_mm=0,
+            snow_water_equivalent_mm=0,
+        ),
+        "unavailable_components": [],
+    })
+
+    estimate = estimate_conditions(weather, high_point_elevation_m=1500)
+
+    assert estimate.overall == "lower_concern"
+    assert estimate.confidence.level == "moderate"
+    assert estimate.confidence.assessed_hazards == estimate.confidence.total_hazards == 7
+    assert estimate.confidence.precipitation_measured_hours == 24

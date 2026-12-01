@@ -8,3 +8,4 @@
 - Documented local setup and catalog provenance. Added tests for settings, database sessions, schemas, and catalog endpoints.
 - Added weather and hourly forecast endpoints backed by NWS observations and forecasts, USGS trailhead elevation, and nearby USDA SNOTEL measurements where mapped.
 - Added 24-hour precipitation coverage reporting and labeled elevation-adjusted temperature estimates.
+- Added estimated trailhead and high-point ice, snow, and mud risk, nearby wind exposure, overall concern, and freshness and confidence indicators.
