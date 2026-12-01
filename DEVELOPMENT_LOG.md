@@ -56,3 +56,4 @@ Entries list completed tasks in order. Remaining work is the unlisted portion of
 5. Added baseline layers and weather protection plus extra insulation for cold or incomplete route temperature evidence. Pytest: 84 passed.
 6. Added basic navigation, illumination, and supplies with condition-triggered traction or footwear suggestions. Pytest: 86 passed.
 7. Integrated official NPS road status tables for Olympic and Mount Rainier with exact segment matching and conservative status normalization. Verified the live HTML structure for both sources. Pytest: 89 passed.
+8. Mapped park trails to their required road segments and summarized vehicle access. Known closures remain visible when other segments are unknown, and unsupported trails are distinguished from upstream failures. Pytest: 91 passed.
