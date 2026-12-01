@@ -31,3 +31,7 @@ Entries list completed tasks in order. Remaining work is the unlisted portion of
 10. Composed provider results into typed weather and forecast inputs with UTC timestamps, metric units, explicit source failures, labeled temperature estimates, and a documented catalog elevation fallback. Pytest: 37 passed.
 11. Exposed weather and forecast routes with a lifespan-managed HTTP client. Catalog reads release the database connection before provider requests. Unknown trails return 404 and upstream forecast failures return 502. Pytest: 38 passed.
 12. Documented provider contracts, outage behavior, and endpoint examples. Added integrated endpoint and same-origin link tests. The live PostgreSQL smoke test returned HTTP 200 for both endpoints, with NWS history and hourly forecasts, Paradise SNOTEL data, USGS elevation at Rattlesnake Ledge, and catalog fallback after a Skyline USGS timeout. Pip check found no broken dependencies. Day 2 complete. Day 3 begins with the conditions engine. Pytest: 40 passed.
+
+## Day 3 · Conditions · November 30, 2026
+
+1. Established a pure conditions engine over the normalized weather snapshot. Its response identifies itself as an estimate and preserves the observation station and unavailable components. Pytest: 41 passed.
