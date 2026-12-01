@@ -35,3 +35,4 @@ Entries list completed tasks in order. Remaining work is the unlisted portion of
 ## Day 3 · Conditions · November 30, 2026
 
 1. Established a pure conditions engine over the normalized weather snapshot. Its response identifies itself as an estimate and preserves the observation station and unavailable components. Pytest: 41 passed.
+2. Added explicit freezing, near-freezing, above-freezing, and unknown air-temperature bands using Celsius. Pytest: 47 passed.
