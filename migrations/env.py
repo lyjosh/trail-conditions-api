@@ -7,6 +7,10 @@ from trail_conditions.database import build_engine
 from trail_conditions.models import Base
 
 
+def include_name(name: str | None, type_: str, parent_names: dict[str, str | None]) -> bool:
+    return not (type_ == "table" and name == "spatial_ref_sys")
+
+
 def run_migrations_offline() -> None:
     context.configure(
         dialect_name="postgresql", target_metadata=Base.metadata, literal_binds=True
@@ -19,7 +23,9 @@ def run_migrations_online() -> None:
     engine = build_engine(get_settings())
     try:
         with engine.connect() as connection:
-            context.configure(connection=connection, target_metadata=Base.metadata)
+            context.configure(
+                connection=connection, target_metadata=Base.metadata, include_name=include_name
+            )
             with context.begin_transaction():
                 context.run_migrations()
     finally:

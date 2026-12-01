@@ -16,3 +16,7 @@ class TrailRead(BaseModel):
     trailhead_elevation_m: int | None = None
     high_point_elevation_m: int | None = None
     source_url: HttpUrl = Field(max_length=500)
+
+
+class NearbyTrailRead(TrailRead):
+    trailhead_distance_km: float = Field(ge=0, description="Geodesic distance to the trailhead.")

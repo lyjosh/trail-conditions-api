@@ -1,7 +1,10 @@
 """Persistent trail catalog models."""
 
-from sqlalchemy import CheckConstraint, String
+from typing import Any
+
+from sqlalchemy import CheckConstraint, Index, SQLColumnExpression, String, func, literal_column
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.sql.functions import Function
 
 
 class Base(DeclarativeBase):
@@ -27,3 +30,20 @@ class Trail(Base):
     trailhead_elevation_m: Mapped[int | None]
     high_point_elevation_m: Mapped[int | None]
     source_url: Mapped[str] = mapped_column(String(500))
+
+
+def geographic_point(
+    longitude: float | SQLColumnExpression[float],
+    latitude: float | SQLColumnExpression[float],
+) -> Function[Any]:
+    return func.geography(func.ST_SetSRID(func.ST_MakePoint(longitude, latitude), literal_column("4326")))
+
+
+trails_table = Trail.__table__
+trails_table.append_constraint(
+    Index(
+        "ix_trails_trailhead_geography",
+        geographic_point(trails_table.c.longitude, trails_table.c.latitude),
+        postgresql_using="gist",
+    ).ddl_if(dialect="postgresql")
+)
