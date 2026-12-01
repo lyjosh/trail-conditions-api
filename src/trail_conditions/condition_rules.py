@@ -110,3 +110,29 @@ def assess_snow(temperature: TemperatureSignal, snowpack: SnowpackReading | None
     if depth == 0 and water == 0 and temperature.band == "above_freezing":
         return HazardRisk(level="low", reason="The nearby station reported zero depth and water equivalent, with above-freezing estimated air.")
     return HazardRisk(level="unknown", reason="Snowpack or air-temperature evidence is incomplete.")
+
+
+def assess_mud(
+    temperature: TemperatureSignal,
+    freeze_thaw: FreezeThawSignal,
+    precipitation: PrecipitationSummary,
+    snowpack: SnowpackReading | None,
+) -> HazardRisk:
+    wet = precipitation.measured_mm
+    above_zero = temperature.band in ("above_freezing", "near_freezing")
+    if above_zero and wet is not None and wet >= 10:
+        return HazardRisk(level="high", reason="The station measured substantial precipitation and estimated air is above freezing.")
+    if above_zero and wet is not None and wet > 0:
+        return HazardRisk(level="moderate", reason="The station measured precipitation and estimated air is above freezing.")
+    if above_zero and freeze_thaw.thaws and has_nearby_snow(snowpack):
+        return HazardRisk(level="moderate", reason="An estimated thaw and nearby snowpack suggest possible meltwater.")
+    if (
+        temperature.band == "above_freezing"
+        and precipitation.complete
+        and wet == 0
+        and freeze_thaw.comparable_pairs
+        and not freeze_thaw.thaws
+        and not has_nearby_snow(snowpack)
+    ):
+        return HazardRisk(level="low", reason="The station reported a dry window and the available readings showed no recent thaw.")
+    return HazardRisk(level="unknown", reason="Recent moisture or thaw evidence is insufficient to assess mud.")

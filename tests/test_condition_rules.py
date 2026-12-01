@@ -7,6 +7,7 @@ from trail_conditions.condition_rules import (
     TemperatureBand,
     analyze_temperature,
     assess_ice,
+    assess_mud,
     assess_snow,
     detect_freeze_thaw,
 )
@@ -94,3 +95,12 @@ def test_snow_risk_distinguishes_reported_snow_and_missing_snowpack() -> None:
     assert assess_snow(analyze_temperature(8), snow(0, 0)).level == "low"
     assert assess_snow(analyze_temperature(8), snow(0, None)).level == "unknown"
     assert assess_snow(analyze_temperature(-4), None).level == "unknown"
+
+
+def test_mud_risk_accounts_for_rain_and_possible_snowmelt() -> None:
+    thaw = FreezeThawSignal(comparable_pairs=1, thaws=1, refreezes=0, freezing_samples=1)
+    warm = analyze_temperature(4)
+    assert assess_mud(warm, thaw, precipitation(10), None).level == "high"
+    assert assess_mud(warm, thaw, precipitation(1), None).level == "moderate"
+    assert assess_mud(warm, thaw, precipitation(None), snow(20, None)).level == "moderate"
+    assert assess_mud(analyze_temperature(-3), thaw, precipitation(10), None).level == "unknown"
