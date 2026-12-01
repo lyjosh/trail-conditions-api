@@ -7,6 +7,7 @@ from importlib.metadata import version
 from fastapi import FastAPI
 from httpx import AsyncClient
 
+from trail_conditions.conditions_routes import router as conditions_router
 from trail_conditions.config import get_settings
 from trail_conditions.elevation import ElevationClient
 from trail_conditions.http_client import JsonClient
@@ -38,6 +39,7 @@ def create_app() -> FastAPI:
     )
     app.include_router(trails_router)
     app.include_router(weather_router)
+    app.include_router(conditions_router)
     return app
 
 
