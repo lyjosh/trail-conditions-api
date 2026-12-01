@@ -41,3 +41,4 @@ Entries list completed tasks in order. Remaining work is the unlisted portion of
 5. Added snow assessment using nearby SNOTEL depth and water equivalent with adjusted air temperature at the evaluation location. Missing or partial readings are never treated as zero. Pytest: 52 passed.
 6. Added mud estimates from reported station precipitation and possible meltwater, with unknown retained when warmth or moisture evidence is inadequate. Pytest: 53 passed.
 7. Added NWS gust normalization and a wind exposure indicator based on nearby station sustained wind and gust readings. Pytest: 59 passed.
+8. Assembled separate trailhead and high-point temperature, freeze-thaw, and surface-hazard estimates. Kept station wind separate and exposed the estimated temperature difference. Pytest: 60 passed.

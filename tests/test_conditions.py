@@ -3,8 +3,9 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from trail_conditions.conditions import estimate_conditions
+from trail_conditions.nws import Station, WeatherObservation
 from trail_conditions.precipitation import summarize_precipitation
-from trail_conditions.weather import TrailWeather
+from trail_conditions.weather import TrailheadElevation, TrailWeather
 
 AS_OF = datetime(2026, 11, 30, 20, tzinfo=UTC)
 
@@ -26,10 +27,38 @@ def empty_weather() -> TrailWeather:
 
 
 def test_estimate_preserves_weather_provenance_without_network(empty_weather: TrailWeather) -> None:
-    estimate = estimate_conditions(empty_weather)
+    estimate = estimate_conditions(empty_weather, high_point_elevation_m=1500)
 
     assert estimate.trail_slug == "example"
     assert estimate.estimated_at == AS_OF
     assert estimate.data_kind == "estimate"
     assert estimate.observation_station is None
     assert estimate.unavailable_weather_components == ["nws_station"]
+    assert estimate.high_point.elevation_m == 1500
+    assert estimate.high_point.air_temperature.band == "unknown"
+    assert estimate.high_point_minus_trailhead_c is None
+
+
+def test_estimate_compares_trailhead_and_high_point(empty_weather: TrailWeather) -> None:
+    reading = WeatherObservation(
+        observed_at=AS_OF,
+        temperature_c=5,
+        wind_speed_kmh=35,
+        description=None,
+        precipitation_last_hour_mm=2,
+    )
+    weather = empty_weather.model_copy(update={
+        "station": Station(identifier="TEST", name="Test Station", elevation_m=500),
+        "current_station_observation": reading,
+        "trailhead_elevation": TrailheadElevation(meters=500, source="trail_catalog"),
+        "station_precipitation_24h": summarize_precipitation([reading], AS_OF - timedelta(days=1), AS_OF),
+    })
+
+    estimate = estimate_conditions(weather, high_point_elevation_m=1500)
+
+    assert estimate.trailhead.air_temperature.celsius == 5
+    assert estimate.high_point.air_temperature.celsius == -1.5
+    assert estimate.high_point_minus_trailhead_c == -6.5
+    assert estimate.trailhead.mud.level == "moderate"
+    assert estimate.high_point.ice.level == "moderate"
+    assert estimate.nearby_wind_exposure.risk.level == "moderate"
