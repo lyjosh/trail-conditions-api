@@ -6,6 +6,12 @@ from typing import Literal
 
 from pydantic import BaseModel
 
+from trail_conditions.condition_quality import (
+    ConditionsConfidence,
+    DataFreshness,
+    assess_confidence,
+    assess_data_freshness,
+)
 from trail_conditions.condition_rules import (
     FreezeThawSignal,
     HazardRisk,
@@ -46,15 +52,24 @@ class TrailConditions(BaseModel):
     high_point_minus_trailhead_c: float | None
     nearby_wind_exposure: WindExposure
     overall: ConditionClass
+    data_freshness: DataFreshness
+    confidence: ConditionsConfidence
 
 
 def estimate_conditions(
     weather: TrailWeather, *, high_point_elevation_m: float | None
 ) -> TrailConditions:
     """Build a deterministic estimate from a normalized weather snapshot."""
+    freshness = assess_data_freshness(weather)
+    evidence = weather.model_copy(update={
+        "current_station_observation": (
+            weather.current_station_observation if freshness.current_observation.status == "fresh" else None
+        ),
+        "nearby_snowpack": weather.nearby_snowpack if freshness.nearby_snowpack.status == "fresh" else None,
+    })
     trailhead_elevation = weather.trailhead_elevation
-    trailhead = assess_location(weather, trailhead_elevation.meters if trailhead_elevation else None)
-    high_point = assess_location(weather, high_point_elevation_m)
+    trailhead = assess_location(evidence, trailhead_elevation.meters if trailhead_elevation else None)
+    high_point = assess_location(evidence, high_point_elevation_m)
     head_temperature = trailhead.air_temperature.celsius
     high_temperature = high_point.air_temperature.celsius
     difference = (
@@ -62,7 +77,7 @@ def estimate_conditions(
         if high_temperature is not None and head_temperature is not None
         else None
     )
-    wind = assess_wind(weather.current_station_observation)
+    wind = assess_wind(evidence.current_station_observation)
     risks = (
         trailhead.ice.level, trailhead.snow.level, trailhead.mud.level,
         high_point.ice.level, high_point.snow.level, high_point.mud.level, wind.risk.level,
@@ -77,6 +92,8 @@ def estimate_conditions(
         high_point_minus_trailhead_c=difference,
         nearby_wind_exposure=wind,
         overall=classify_conditions(risks),
+        data_freshness=freshness,
+        confidence=assess_confidence(risks, freshness, weather),
     )
 
 

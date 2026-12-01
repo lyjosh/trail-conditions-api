@@ -6,6 +6,7 @@ from trail_conditions.condition_rules import RiskLevel
 from trail_conditions.conditions import ConditionClass, classify_conditions, estimate_conditions
 from trail_conditions.nws import Station, WeatherObservation
 from trail_conditions.precipitation import summarize_precipitation
+from trail_conditions.snowpack import SnowpackReading
 from trail_conditions.weather import TrailheadElevation, TrailWeather
 
 AS_OF = datetime(2026, 11, 30, 20, tzinfo=UTC)
@@ -39,6 +40,7 @@ def test_estimate_preserves_weather_provenance_without_network(empty_weather: Tr
     assert estimate.high_point.air_temperature.band == "unknown"
     assert estimate.high_point_minus_trailhead_c is None
     assert estimate.overall == "insufficient_data"
+    assert estimate.confidence.level == "unknown"
 
 
 def test_estimate_compares_trailhead_and_high_point(empty_weather: TrailWeather) -> None:
@@ -65,6 +67,8 @@ def test_estimate_compares_trailhead_and_high_point(empty_weather: TrailWeather)
     assert estimate.high_point.ice.level == "moderate"
     assert estimate.nearby_wind_exposure.risk.level == "moderate"
     assert estimate.overall == "elevated_concern"
+    assert estimate.confidence.level == "low"
+    assert estimate.confidence.precipitation_measured_hours == 1
 
 
 @pytest.mark.parametrize(
@@ -81,3 +85,37 @@ def test_classification_preserves_detected_hazards_and_missing_evidence(
     risks: list[RiskLevel], overall: ConditionClass
 ) -> None:
     assert classify_conditions(risks) == overall
+
+
+def test_stale_current_and_snow_are_reported_but_excluded(empty_weather: TrailWeather) -> None:
+    yesterday = AS_OF - timedelta(days=1)
+    reading = WeatherObservation(
+        observed_at=yesterday,
+        temperature_c=-8,
+        wind_speed_kmh=70,
+        description=None,
+        precipitation_last_hour_mm=None,
+    )
+    snowpack = SnowpackReading(
+        station_triplet="679:WA:SNTL",
+        station_name="Paradise",
+        observed_on=(AS_OF - timedelta(days=3)).date(),
+        snow_depth_mm=500,
+        snow_water_equivalent_mm=100,
+    )
+    weather = empty_weather.model_copy(update={
+        "station": Station(identifier="TEST", name=None, elevation_m=500),
+        "current_station_observation": reading,
+        "nearby_snowpack": snowpack,
+    })
+
+    estimate = estimate_conditions(weather, high_point_elevation_m=1500)
+
+    assert estimate.data_freshness.current_observation.status == "stale"
+    assert estimate.data_freshness.current_observation.observed_at == yesterday
+    assert estimate.data_freshness.nearby_snowpack.status == "stale"
+    assert estimate.data_freshness.nearby_snowpack.station_triplet == "679:WA:SNTL"
+    assert estimate.high_point.air_temperature.celsius is None
+    assert estimate.high_point.snow.level == "unknown"
+    assert estimate.nearby_wind_exposure.risk.level == "unknown"
+    assert estimate.confidence.level == "unknown"
