@@ -1,6 +1,6 @@
 """Trail catalog routes."""
 
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import Float, func, select
@@ -18,8 +18,27 @@ def list_trails(
     session: Annotated[Session, Depends(get_session)],
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
+    region: Annotated[str | None, Query(max_length=120, pattern=r"\S")] = None,
+    max_distance_km: Annotated[float | None, Query(gt=0, allow_inf_nan=False)] = None,
+    max_elevation_gain_m: Annotated[int | None, Query(ge=0)] = None,
+    sort_by: Literal["slug", "name", "distance", "elevation_gain"] = "slug",
+    sort_order: Literal["asc", "desc"] = "asc",
 ) -> list[Trail]:
-    statement = select(Trail).order_by(Trail.slug).limit(limit).offset(offset)
+    statement = select(Trail)
+    if region is not None:
+        statement = statement.where(func.lower(Trail.region) == region.strip().lower())
+    if max_distance_km is not None:
+        statement = statement.where(Trail.distance_km <= max_distance_km)
+    if max_elevation_gain_m is not None:
+        statement = statement.where(Trail.elevation_gain_m <= max_elevation_gain_m)
+    sort_column = {
+        "slug": Trail.slug,
+        "name": Trail.name,
+        "distance": Trail.distance_km,
+        "elevation_gain": Trail.elevation_gain_m,
+    }[sort_by]
+    order = sort_column.asc() if sort_order == "asc" else sort_column.desc()
+    statement = statement.order_by(order, Trail.slug).limit(limit).offset(offset)
     return list(session.scalars(statement))
 
 
