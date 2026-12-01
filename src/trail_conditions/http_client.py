@@ -1,4 +1,4 @@
-"""Shared transport for public upstream JSON APIs."""
+"""Shared transport for public upstream responses."""
 
 from typing import Any
 
@@ -13,6 +13,23 @@ class UpstreamError(Exception):
         self.status_code = status_code
 
 
+async def get_response(
+    client: AsyncClient,
+    url: str,
+    *,
+    params: dict[str, str | int | float] | None = None,
+    headers: dict[str, str] | None = None,
+) -> Response:
+    response: Response | None = None
+    try:
+        response = await client.get(url, params=params, headers=headers)
+        response.raise_for_status()
+    except HTTPError as error:
+        status = response.status_code if response is not None else None
+        raise UpstreamError("Upstream HTTP request failed.", status_code=status) from error
+    return response
+
+
 class JsonClient:
     def __init__(self, client: AsyncClient) -> None:
         self._client = client
@@ -24,14 +41,9 @@ class JsonClient:
         params: dict[str, str | int | float] | None = None,
         headers: dict[str, str] | None = None,
     ) -> dict[str, Any] | list[Any]:
-        response: Response | None = None
+        response = await get_response(self._client, url, params=params, headers=headers)
         try:
-            response = await self._client.get(url, params=params, headers=headers)
-            response.raise_for_status()
             payload = response.json()
-        except HTTPError as error:
-            status = response.status_code if response is not None else None
-            raise UpstreamError("Upstream HTTP request failed.", status_code=status) from error
         except ValueError as error:
             raise UpstreamError("Upstream response was not JSON.") from error
 
