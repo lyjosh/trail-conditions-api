@@ -2,7 +2,8 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from trail_conditions.conditions import estimate_conditions
+from trail_conditions.condition_rules import RiskLevel
+from trail_conditions.conditions import ConditionClass, classify_conditions, estimate_conditions
 from trail_conditions.nws import Station, WeatherObservation
 from trail_conditions.precipitation import summarize_precipitation
 from trail_conditions.weather import TrailheadElevation, TrailWeather
@@ -37,6 +38,7 @@ def test_estimate_preserves_weather_provenance_without_network(empty_weather: Tr
     assert estimate.high_point.elevation_m == 1500
     assert estimate.high_point.air_temperature.band == "unknown"
     assert estimate.high_point_minus_trailhead_c is None
+    assert estimate.overall == "insufficient_data"
 
 
 def test_estimate_compares_trailhead_and_high_point(empty_weather: TrailWeather) -> None:
@@ -62,3 +64,20 @@ def test_estimate_compares_trailhead_and_high_point(empty_weather: TrailWeather)
     assert estimate.trailhead.mud.level == "moderate"
     assert estimate.high_point.ice.level == "moderate"
     assert estimate.nearby_wind_exposure.risk.level == "moderate"
+    assert estimate.overall == "elevated_concern"
+
+
+@pytest.mark.parametrize(
+    "risks,overall",
+    [
+        (["high", "unknown", "moderate"], "high_concern"),
+        (["moderate", "unknown"], "elevated_concern"),
+        (["low", "unknown"], "insufficient_data"),
+        (["low", "low"], "lower_concern"),
+        ([], "insufficient_data"),
+    ],
+)
+def test_classification_preserves_detected_hazards_and_missing_evidence(
+    risks: list[RiskLevel], overall: ConditionClass
+) -> None:
+    assert classify_conditions(risks) == overall

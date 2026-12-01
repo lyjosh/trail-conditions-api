@@ -1,5 +1,6 @@
 """Provider-independent trail conditions estimates."""
 
+from collections.abc import Iterable
 from datetime import datetime
 from typing import Literal
 
@@ -8,6 +9,7 @@ from pydantic import BaseModel
 from trail_conditions.condition_rules import (
     FreezeThawSignal,
     HazardRisk,
+    RiskLevel,
     TemperatureSignal,
     WindExposure,
     analyze_temperature,
@@ -20,6 +22,8 @@ from trail_conditions.condition_rules import (
 from trail_conditions.nws import Station
 from trail_conditions.temperature import adjust_temperature_c
 from trail_conditions.weather import Component, TrailWeather
+
+ConditionClass = Literal["lower_concern", "elevated_concern", "high_concern", "insufficient_data"]
 
 
 class LocationConditions(BaseModel):
@@ -41,6 +45,7 @@ class TrailConditions(BaseModel):
     high_point: LocationConditions
     high_point_minus_trailhead_c: float | None
     nearby_wind_exposure: WindExposure
+    overall: ConditionClass
 
 
 def estimate_conditions(
@@ -57,6 +62,11 @@ def estimate_conditions(
         if high_temperature is not None and head_temperature is not None
         else None
     )
+    wind = assess_wind(weather.current_station_observation)
+    risks = (
+        trailhead.ice.level, trailhead.snow.level, trailhead.mud.level,
+        high_point.ice.level, high_point.snow.level, high_point.mud.level, wind.risk.level,
+    )
     return TrailConditions(
         trail_slug=weather.trail_slug,
         estimated_at=weather.as_of,
@@ -65,8 +75,20 @@ def estimate_conditions(
         trailhead=trailhead,
         high_point=high_point,
         high_point_minus_trailhead_c=difference,
-        nearby_wind_exposure=assess_wind(weather.current_station_observation),
+        nearby_wind_exposure=wind,
+        overall=classify_conditions(risks),
     )
+
+
+def classify_conditions(risks: Iterable[RiskLevel]) -> ConditionClass:
+    levels = set(risks)
+    if "high" in levels:
+        return "high_concern"
+    if "moderate" in levels:
+        return "elevated_concern"
+    if not levels or "unknown" in levels:
+        return "insufficient_data"
+    return "lower_concern"
 
 
 def assess_location(weather: TrailWeather, elevation_m: float | None) -> LocationConditions:
