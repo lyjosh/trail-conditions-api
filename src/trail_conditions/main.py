@@ -7,11 +7,14 @@ from importlib.metadata import version
 from fastapi import FastAPI
 from httpx import AsyncClient
 
+from trail_conditions.access import AccessService
 from trail_conditions.conditions_routes import router as conditions_router
 from trail_conditions.config import get_settings
 from trail_conditions.elevation import ElevationClient
 from trail_conditions.http_client import JsonClient
 from trail_conditions.nws import NWSClient
+from trail_conditions.planning_routes import router as planning_router
+from trail_conditions.roads import RoadClient
 from trail_conditions.snowpack import SnowpackClient
 from trail_conditions.trails import router as trails_router
 from trail_conditions.weather import WeatherService
@@ -22,6 +25,7 @@ from trail_conditions.weather_routes import router as weather_router
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     async with AsyncClient(timeout=10.0) as client:
         http = JsonClient(client)
+        app.state.access_service = AccessService(RoadClient(client))
         app.state.weather_service = WeatherService(
             NWSClient(http, get_settings().nws_user_agent),
             ElevationClient(http),
@@ -40,6 +44,7 @@ def create_app() -> FastAPI:
     app.include_router(trails_router)
     app.include_router(weather_router)
     app.include_router(conditions_router)
+    app.include_router(planning_router)
     return app
 
 

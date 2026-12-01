@@ -20,4 +20,7 @@ async def test_openapi_is_available() -> None:
         "/trails/{slug}/weather",
         "/trails/{slug}/forecast",
         "/trails/{slug}/conditions",
+        "/trails/{slug}/accessibility",
+        "/trails/{slug}/recommendations",
+        "/trails/nearby",
     }

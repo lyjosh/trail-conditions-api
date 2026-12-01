@@ -59,3 +59,4 @@ Entries list completed tasks in order. Remaining work is the unlisted portion of
 8. Mapped park trails to their required road segments and summarized vehicle access. Known closures remain visible when other segments are unknown, and unsupported trails are distinguished from upstream failures. Pytest: 91 passed.
 9. Added PostGIS geography distance and indexed radius search in kilometers. Verified upgrade, index downgrade and re-upgrade, schema drift, and nearest-first API results on PostgreSQL 17.12 with PostGIS 3.7. Pytest: 91 passed.
 10. Added case-insensitive region, maximum route distance and cumulative ascent filters, plus controlled sorting and stable pagination. Pytest: 93 passed.
+11. Exposed same-day hiking recommendations and official vehicular access reports. Published closures and high weather concern suppress the suggested daylight window while preserving planning data. Pytest: 94 passed.
