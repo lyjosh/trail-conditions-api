@@ -50,3 +50,4 @@ Entries list completed tasks in order. Remaining work is the unlisted portion of
 ## Day 4 · Planning · December 1, 2026
 
 1. Added Astral sunrise and sunset estimates at trailhead coordinates with Pacific local dates and daylight-saving offsets. Pytest: 75 passed.
+2. Added total and remaining daylight in whole minutes, bounded by sunrise and sunset with unavailable solar times propagated. Pytest: 76 passed.
