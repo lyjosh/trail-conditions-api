@@ -46,3 +46,7 @@ Entries list completed tasks in order. Remaining work is the unlisted portion of
 10. Reported current and historical station freshness and nearby snowpack dates. Excluded stale or future current readings and snowpack from the estimate. Confidence reflects rated hazards, freshness, precipitation coverage, and provider failures. Pytest: 66 passed.
 11. Exposed GET /trails/{slug}/conditions on the existing catalog and weather dependencies. Unknown slugs return 404; provider outages return explicit unavailable components and a partial estimate. Pytest: 67 passed.
 12. Added complete dry coverage, freshness-boundary, and provider-to-endpoint tests and documented the model thresholds. Live PostgreSQL and provider smoke tests returned 200 for Skyline Trail Loop and 404 for an unknown trail. The live result reported a USGS elevation outage with catalog fallback and low confidence. Day 3 complete. Day 4 begins with sunrise and sunset calculations. Pytest: 72 passed.
+
+## Day 4 · Planning · December 1, 2026
+
+1. Added Astral sunrise and sunset estimates at trailhead coordinates with Pacific local dates and daylight-saving offsets. Pytest: 75 passed.
