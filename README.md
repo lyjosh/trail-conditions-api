@@ -1,6 +1,14 @@
 # Trail Conditions API
 
-A FastAPI service for Washington hiking trails. It serves a spatial trail catalog, weather observations and forecasts, estimated trail conditions, and same-day trip planning. See the [roadmap](ROADMAP.md) for the remaining production work.
+A FastAPI service for Washington hiking trails. It serves a spatial trail catalog, weather observations and forecasts, estimated trail conditions, and same-day trip planning.
+
+## Start with Docker Compose
+
+1. Copy `.env.example` to `.env` and set `TRAIL_COMPOSE_DB_PASSWORD` to a generated URL-safe password. A 24-byte hexadecimal password works with the database URL. On systems with OpenSSL, generate one with `openssl rand -hex 24`.
+2. Run `docker compose up --build --wait`. Compose starts PostGIS and Redis, upgrades the schema, seeds the catalog, and starts the API after initialization.
+3. Open the API documentation at `http://127.0.0.1:8000/docs` or check readiness with `curl --fail http://127.0.0.1:8000/ready`.
+
+The API port binds to localhost by default. `docker compose down` stops the services and preserves the database volume. When deploying the image behind a reverse proxy, terminate TLS there and configure Uvicorn to trust forwarding headers only from the proxy's address. Configure PostgreSQL and Redis URLs through the deployment environment.
 
 ## Local setup
 
@@ -32,7 +40,7 @@ Copy `.env.example` to `.env` and set `TRAIL_DATABASE_URL` to the local database
 ```sh
 python -m alembic upgrade head
 python -m trail_conditions.seed
-python -m uvicorn trail_conditions.main:app --reload
+python -m uvicorn trail_conditions.main:app --reload --no-access-log
 ```
 
 The seed command can be rerun safely. It inserts only slugs missing from the database.
@@ -49,6 +57,8 @@ The seed command can be rerun safely. It inserts only slugs missing from the dat
 | `GET /trails/skyline-trail-loop/conditions` | Estimated ice, snow, and mud risk at the trailhead and high point, plus nearby wind, data freshness, and confidence. |
 | `GET /trails/skyline-trail-loop/recommendations?pace_kmh=4` | Same-day daylight and hiking duration estimates, a suggested start window when supported, and clothing and equipment suggestions. |
 | `GET /trails/hurricane-hill/accessibility` | Published vehicle road status for mapped trailheads. |
+| `GET /health` | Process liveness. |
+| `GET /ready` | PostgreSQL catalog and optional Redis readiness. Returns HTTP 503 when a required check fails. |
 | `GET /docs` | Interactive API documentation. |
 
 Coordinates use WGS 84 and refer to the trailhead. Distances are total route lengths in kilometers. Elevations and cumulative gain are in meters. An unknown absolute elevation is represented by `null`.
@@ -61,6 +71,8 @@ curl http://127.0.0.1:8000/trails/skyline-trail-loop/forecast
 curl http://127.0.0.1:8000/trails/skyline-trail-loop/conditions
 curl http://127.0.0.1:8000/trails/skyline-trail-loop/recommendations
 curl http://127.0.0.1:8000/trails/hurricane-hill/accessibility
+curl 'http://127.0.0.1:8000/trails?max_distance_km=7&sort_by=distance'
+curl 'http://127.0.0.1:8000/trails/nearby?latitude=47.4347&longitude=-121.7687&radius_km=25'
 ```
 
 ## Weather, elevation, and snowpack sources
@@ -88,6 +100,21 @@ The recommendation uses the current Pacific date. Astral estimates sunrise and s
 
 Vehicle access uses the NPS road tables for Hurricane Hill and Skyline Trail Loop. Reports retain the agency's published text and available update dates. Variable status includes gate schedules and conditional openings. Unsupported routes or missing records return unknown status, with a source link where available. The access endpoint covers vehicle approaches to the trailhead. [Olympic road conditions](https://www.nps.gov/olym/planyourvisit/current-road-conditions.htm) · [Mount Rainier road status](https://www.nps.gov/mora/planyourvisit/road-status.htm)
 
+## Operations
+
+| Environment setting | Default or behavior |
+| --- | --- |
+| `TRAIL_DATABASE_URL` | Required for catalog-backed routes. Use a `postgresql+psycopg://` URL for a migrated PostgreSQL/PostGIS database. |
+| `TRAIL_REDIS_URL` | Optional outside Compose. Enables cache and distributed rate limiting. |
+| `TRAIL_WEATHER_CACHE_TTL_SECONDS` | 120 seconds. |
+| `TRAIL_FORECAST_CACHE_TTL_SECONDS` | 600 seconds. |
+| `TRAIL_RATE_LIMIT_REQUESTS` | 60 requests per client within a window. |
+| `TRAIL_RATE_LIMIT_WINDOW_SECONDS` | 60 seconds from the first request in a window. |
+| `TRAIL_LOG_LEVEL` | `INFO`. JSON request logs include a request ID, route template, status, and latency. |
+| `TRAIL_NWS_USER_AGENT` | Identifies the service to NWS. Set a deployment contact. |
+
+When Redis is configured, successful weather and forecast payloads are cached. Cached weather retains its original `as_of` timestamp. Limits apply under `/trails`, with HTTP 429 and a `Retry-After` header when exceeded. During a Redis outage, requests continue without caching or Redis rate limiting while readiness reports HTTP 503. An individual forecast failure returns HTTP 502. A weather or conditions request may succeed with partial evidence, as shown by its unavailable component and confidence fields. Error responses include a request ID in `X-Request-ID`.
+
 ## Starter catalog sources
 
 - Hurricane Hill route distance and gain come from the National Park Service. Trailhead coordinates and high point come from the Washington Trails Association. [NPS hiking guide](https://www.nps.gov/olym/planyourvisit/day-hiking-at-olympic.htm) · [WTA trail guide](https://www.wta.org/go-hiking/hikes/hurricane-hill)
@@ -100,4 +127,4 @@ Vehicle access uses the NPS road tables for Hurricane Hill and Skyline Trail Loo
 python -m pytest
 ```
 
-Most endpoint tests use an in-memory database and mock HTTP providers. Set `TRAIL_TEST_POSTGIS_URL` to a migrated PostgreSQL/PostGIS URL to include the nearby endpoint integration test. It uses a temporary table seeded from the bundled catalog. To check the migrated schema against the SQLAlchemy models, run `python -m alembic check` after applying migrations.
+Most endpoint tests use an in-memory database and mock HTTP providers. Set `TRAIL_TEST_POSTGIS_URL` for the nearby integration test against a migrated database. It uses a temporary table seeded from the bundled catalog. Set `TRAIL_TEST_REDIS_URL` for the Redis integration test. It uses unique keys that expire automatically. GitHub Actions runs both integration tests and a Compose smoke test. Run `python -m alembic check` to check the migrated schema against the SQLAlchemy models.
