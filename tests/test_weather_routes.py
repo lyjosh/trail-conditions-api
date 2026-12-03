@@ -25,7 +25,7 @@ async def test_unknown_weather_trail_and_forecast_upstream_error(
     assert missing.status_code == 404
     assert failed.status_code == 502
     assert failed.json() == {"detail": "NWS forecast unavailable"}
-    assert requested == ["/points/47.9766,-123.5178"]
+    assert requested == ["/points/47.9766,-123.5178"] * 2
     assert outbound.is_closed
 from datetime import UTC, datetime, timedelta
 

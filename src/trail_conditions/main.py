@@ -28,7 +28,7 @@ from trail_conditions.weather_routes import router as weather_router
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
     async with AsyncExitStack() as stack:
-        client = await stack.enter_async_context(AsyncClient(timeout=10.0))
+        client = await stack.enter_async_context(AsyncClient(timeout=4.0))
         redis = build_redis(settings)
         if redis is not None:
             await stack.enter_async_context(redis)

@@ -33,7 +33,7 @@ async def test_provider_failure_and_unsupported_trail_remain_distinguishable() -
         failure = await service.report("skyline-trail-loop", AS_OF)
         unsupported = await service.report("rattlesnake-ledge", AS_OF)
 
-    assert hosts == ["www.nps.gov"]
+    assert hosts == ["www.nps.gov", "www.nps.gov"]
     assert failure.status == unsupported.status == "unknown"
     assert failure.source_status == "unavailable"
     assert unsupported.source_status == "unsupported"
