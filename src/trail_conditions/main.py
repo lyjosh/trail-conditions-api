@@ -17,6 +17,7 @@ from trail_conditions.nws import NWSClient
 from trail_conditions.planning_routes import router as planning_router
 from trail_conditions.rate_limit import RateLimiter, RateLimitMiddleware
 from trail_conditions.redis_store import build_redis
+from trail_conditions.request_logging import RequestLoggingMiddleware, configure_logging
 from trail_conditions.roads import RoadClient
 from trail_conditions.snowpack import SnowpackClient
 from trail_conditions.trails import router as trails_router
@@ -28,6 +29,7 @@ from trail_conditions.weather_routes import router as weather_router
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
+    configure_logging(settings.log_level)
     async with AsyncExitStack() as stack:
         client = await stack.enter_async_context(AsyncClient(timeout=4.0))
         redis = build_redis(settings)
@@ -68,6 +70,7 @@ def create_app() -> FastAPI:
     app.include_router(conditions_router)
     app.include_router(planning_router)
     app.add_middleware(RateLimitMiddleware)
+    app.add_middleware(RequestLoggingMiddleware)
     register_error_handlers(app)
     return app
 

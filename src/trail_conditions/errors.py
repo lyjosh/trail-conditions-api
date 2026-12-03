@@ -25,7 +25,9 @@ async def database_unavailable(request: Request, error: Exception) -> JSONRespon
 
 
 async def internal_error(request: Request, error: Exception) -> JSONResponse:
-    return JSONResponse({"detail": "Internal server error"}, status_code=500)
+    request_id = getattr(request.state, "request_id", None)
+    headers = {"X-Request-ID": request_id} if request_id is not None else None
+    return JSONResponse({"detail": "Internal server error"}, status_code=500, headers=headers)
 
 
 def register_error_handlers(app: FastAPI) -> None:
