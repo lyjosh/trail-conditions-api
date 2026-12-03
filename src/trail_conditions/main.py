@@ -1,7 +1,7 @@
 """FastAPI entry point."""
 
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from importlib.metadata import version
 
 from fastapi import FastAPI
@@ -14,6 +14,7 @@ from trail_conditions.elevation import ElevationClient
 from trail_conditions.http_client import JsonClient
 from trail_conditions.nws import NWSClient
 from trail_conditions.planning_routes import router as planning_router
+from trail_conditions.redis_store import build_redis
 from trail_conditions.roads import RoadClient
 from trail_conditions.snowpack import SnowpackClient
 from trail_conditions.trails import router as trails_router
@@ -23,11 +24,17 @@ from trail_conditions.weather_routes import router as weather_router
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    async with AsyncClient(timeout=10.0) as client:
+    settings = get_settings()
+    async with AsyncExitStack() as stack:
+        client = await stack.enter_async_context(AsyncClient(timeout=10.0))
+        redis = build_redis(settings)
+        if redis is not None:
+            await stack.enter_async_context(redis)
+        app.state.redis = redis
         http = JsonClient(client)
         app.state.access_service = AccessService(RoadClient(client))
         app.state.weather_service = WeatherService(
-            NWSClient(http, get_settings().nws_user_agent),
+            NWSClient(http, settings.nws_user_agent),
             ElevationClient(http),
             SnowpackClient(http),
         )

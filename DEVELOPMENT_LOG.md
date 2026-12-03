@@ -61,3 +61,7 @@ Entries list completed tasks in order. Remaining work is the unlisted portion of
 10. Added case-insensitive region, maximum route distance and cumulative ascent filters, plus controlled sorting and stable pagination. Pytest: 93 passed.
 11. Exposed same-day hiking recommendations and official vehicular access reports. Published closures and high weather concern suppress the suggested daylight window while preserving planning data. Pytest: 94 passed.
 12. Documented PostGIS setup, discovery filters, access coverage, and daylight assumptions. All 97 tests passed with PostgreSQL/PostGIS enabled. Live NPS checks returned usable reports for both parks, and the live Hurricane Hill recommendation withheld a start window after a reported road closure. No broken package requirements. Day 4 complete. Day 5 begins with Redis integration. Pytest: 96 passed, 1 skipped.
+
+## Day 5 · Production · December 2, 2026
+
+1. Added optional Redis with redacted configuration, bounded network timeouts, and lifespan-managed connection cleanup. Default pytest: 98 passed, 1 skipped.
