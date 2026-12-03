@@ -8,7 +8,11 @@ from trail_conditions.models import Base
 
 
 def include_name(name: str | None, type_: str, parent_names: dict[str, str | None]) -> bool:
-    return not (type_ == "table" and name == "spatial_ref_sys")
+    # PostGIS images can put extension schemas on the database search path.
+    # Autogeneration owns the application's catalog tables.
+    if type_ == "table":
+        return parent_names["schema_qualified_table_name"] in Base.metadata.tables
+    return True
 
 
 def run_migrations_offline() -> None:

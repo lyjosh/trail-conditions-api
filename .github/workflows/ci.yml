@@ -50,7 +50,12 @@ jobs:
       - name: Migrate and check schema
         run: |
           python -m alembic upgrade head
-          python -m alembic check
+          if ! result="$(python -m alembic check 2>&1)"; then
+            printf '%s\n' "$result"
+            printf '::error::%s\n' "$(printf '%s\n' "$result" | tail -n 1 | sed 's/%/%25/g')"
+            exit 1
+          fi
+          printf '%s\n' "$result"
       - name: Test with PostGIS and Redis
         run: |
           export TRAIL_TEST_POSTGIS_URL="$TRAIL_DATABASE_URL"

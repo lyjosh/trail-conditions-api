@@ -1,0 +1,4 @@
+include CHANGELOG.md
+include alembic.ini
+include Dockerfile compose.yaml .dockerignore .env.example
+recursive-include migrations *.py *.mako
