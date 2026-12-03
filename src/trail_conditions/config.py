@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     redis_url: SecretStr | None = None
     weather_cache_ttl_seconds: int = Field(default=120, ge=1, le=600)
     forecast_cache_ttl_seconds: int = Field(default=600, ge=1, le=1800)
+    rate_limit_requests: int = Field(default=60, ge=1, le=10000)
+    rate_limit_window_seconds: int = Field(default=60, ge=1, le=3600)
     nws_user_agent: str = (
         "trail-conditions-api/0.1 (https://github.com/lyjosh/trail-conditions-api)"
     )

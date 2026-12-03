@@ -14,6 +14,7 @@ from trail_conditions.elevation import ElevationClient
 from trail_conditions.http_client import JsonClient
 from trail_conditions.nws import NWSClient
 from trail_conditions.planning_routes import router as planning_router
+from trail_conditions.rate_limit import RateLimiter, RateLimitMiddleware
 from trail_conditions.redis_store import build_redis
 from trail_conditions.roads import RoadClient
 from trail_conditions.snowpack import SnowpackClient
@@ -32,6 +33,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         if redis is not None:
             await stack.enter_async_context(redis)
         app.state.redis = redis
+        app.state.rate_limiter = (
+            RateLimiter(redis, settings.rate_limit_requests, settings.rate_limit_window_seconds)
+            if redis is not None else None
+        )
         cache = None
         if redis is not None:
             cache = WeatherCache(
@@ -61,6 +66,7 @@ def create_app() -> FastAPI:
     app.include_router(weather_router)
     app.include_router(conditions_router)
     app.include_router(planning_router)
+    app.add_middleware(RateLimitMiddleware)
     return app
 
 
