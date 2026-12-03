@@ -1,0 +1,60 @@
+x-app: &app
+  build: .
+  image: trail-conditions-api:0.1.0
+  environment:
+    TRAIL_DATABASE_URL: "postgresql+psycopg://trail_conditions:${TRAIL_COMPOSE_DB_PASSWORD:?Set TRAIL_COMPOSE_DB_PASSWORD}@db:5432/trail_conditions"
+    TRAIL_REDIS_URL: redis://redis:6379/0
+    TRAIL_NWS_USER_AGENT: "${TRAIL_NWS_USER_AGENT:-trail-conditions-api/0.1 (https://github.com/lyjosh/trail-conditions-api)}"
+    TRAIL_WEATHER_CACHE_TTL_SECONDS: "${TRAIL_WEATHER_CACHE_TTL_SECONDS:-120}"
+    TRAIL_FORECAST_CACHE_TTL_SECONDS: "${TRAIL_FORECAST_CACHE_TTL_SECONDS:-600}"
+    TRAIL_RATE_LIMIT_REQUESTS: "${TRAIL_RATE_LIMIT_REQUESTS:-60}"
+    TRAIL_RATE_LIMIT_WINDOW_SECONDS: "${TRAIL_RATE_LIMIT_WINDOW_SECONDS:-60}"
+    TRAIL_LOG_LEVEL: "${TRAIL_LOG_LEVEL:-INFO}"
+
+services:
+  db:
+    image: postgis/postgis:17-3.5
+    environment:
+      POSTGRES_DB: trail_conditions
+      POSTGRES_USER: trail_conditions
+      POSTGRES_PASSWORD: "${TRAIL_COMPOSE_DB_PASSWORD:?Set TRAIL_COMPOSE_DB_PASSWORD}"
+    volumes:
+      - trail-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7.4-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    <<: *app
+    command: ["sh", "-ec", "python -m alembic upgrade head && python -m trail_conditions.seed"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *app
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${TRAIL_API_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/ready', timeout=5).close()"]
+      interval: 5s
+      timeout: 6s
+      retries: 12
+
+volumes:
+  trail-db:

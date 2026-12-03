@@ -72,3 +72,4 @@ Entries list completed tasks in order. Remaining work is the unlisted portion of
 6. Centralized provider, database, and unexpected failure responses while preserving the existing HTTP detail format and hiding connection and query internals. Default pytest: 108 passed, 1 skipped.
 7. Added structured request logs with request IDs, route templates, status, and latency. Raw paths and query strings are omitted from application request logs. Default pytest: 110 passed, 1 skipped.
 8. Added liveness independent of providers and readiness that checks the migrated PostgreSQL catalog and Redis when configured. Default pytest: 112 passed, 1 skipped.
+9. Added a non-root API image and a Compose stack with PostGIS, Redis, a migration-and-seed service, and readiness-based startup. Compose config validation passed. Container execution is covered by the hosted CI step because this workstation has no Docker daemon. Default pytest: 112 passed, 1 skipped.
