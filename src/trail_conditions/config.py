@@ -2,7 +2,7 @@
 
 from functools import lru_cache
 
-from pydantic import SecretStr
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -13,6 +13,8 @@ class Settings(BaseSettings):
 
     database_url: SecretStr | None = None
     redis_url: SecretStr | None = None
+    weather_cache_ttl_seconds: int = Field(default=120, ge=1, le=600)
+    forecast_cache_ttl_seconds: int = Field(default=600, ge=1, le=1800)
     nws_user_agent: str = (
         "trail-conditions-api/0.1 (https://github.com/lyjosh/trail-conditions-api)"
     )

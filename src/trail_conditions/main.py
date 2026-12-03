@@ -32,13 +32,20 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         if redis is not None:
             await stack.enter_async_context(redis)
         app.state.redis = redis
+        cache = None
+        if redis is not None:
+            cache = WeatherCache(
+                redis,
+                weather_ttl=settings.weather_cache_ttl_seconds,
+                forecast_ttl=settings.forecast_cache_ttl_seconds,
+            )
         http = JsonClient(client)
         app.state.access_service = AccessService(RoadClient(client))
         app.state.weather_service = WeatherService(
             NWSClient(http, settings.nws_user_agent),
             ElevationClient(http),
             SnowpackClient(http),
-            WeatherCache(redis) if redis is not None else None,
+            cache,
         )
         yield
 

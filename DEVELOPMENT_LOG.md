@@ -66,3 +66,4 @@ Entries list completed tasks in order. Remaining work is the unlisted portion of
 
 1. Added optional Redis with redacted configuration, bounded network timeouts, and lifespan-managed connection cleanup. Default pytest: 98 passed, 1 skipped.
 2. Added cache-aside Redis storage for validated weather and forecast responses. Catalog coordinate and elevation changes naturally invalidate keys, and degraded provider results bypass storage. Default pytest: 100 passed, 1 skipped.
+3. Set configurable, bounded TTLs of two minutes for weather snapshots and ten minutes for forecasts. Cached weather retains its original observation reference timestamp. Default pytest: 101 passed, 1 skipped.
