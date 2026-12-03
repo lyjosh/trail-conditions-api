@@ -71,3 +71,4 @@ Entries list completed tasks in order. Remaining work is the unlisted portion of
 5. Applied a four-second HTTPX phase timeout and 12-second overall deadline per provider request. Transient HTTP or transport failures receive at most one retry and longer Retry-After directives are respected. Default pytest: 106 passed, 1 skipped.
 6. Centralized provider, database, and unexpected failure responses while preserving the existing HTTP detail format and hiding connection and query internals. Default pytest: 108 passed, 1 skipped.
 7. Added structured request logs with request IDs, route templates, status, and latency. Raw paths and query strings are omitted from application request logs. Default pytest: 110 passed, 1 skipped.
+8. Added liveness independent of providers and readiness that checks the migrated PostgreSQL catalog and Redis when configured. Default pytest: 112 passed, 1 skipped.
