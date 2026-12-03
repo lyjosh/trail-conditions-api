@@ -15,6 +15,7 @@ from trail_conditions.precipitation import PrecipitationSummary, summarize_preci
 from trail_conditions.schemas import TrailRead
 from trail_conditions.snowpack import SnowpackClient, SnowpackReading, TRAIL_SNOW_STATIONS
 from trail_conditions.temperature import STANDARD_LAPSE_RATE_C_PER_KM, adjust_temperature_c
+from trail_conditions.weather_cache import WeatherCache
 
 PACIFIC = ZoneInfo("America/Los_Angeles")
 Component = Literal["nws_station", "nws_current", "nws_history", "usgs_elevation", "usda_snowpack"]
@@ -55,14 +56,26 @@ class TrailForecast(HourlyForecast):
 
 
 class WeatherService:
-    def __init__(self, nws: NWSClient, elevation: ElevationClient, snowpack: SnowpackClient) -> None:
+    def __init__(
+        self, nws: NWSClient, elevation: ElevationClient, snowpack: SnowpackClient,
+        cache: WeatherCache | None = None,
+    ) -> None:
         self._nws = nws
         self._elevation = elevation
         self._snowpack = snowpack
+        self._cache = cache
 
     async def weather(self, trail: TrailRead, as_of: datetime) -> TrailWeather:
         if as_of.utcoffset() is None:
             raise ValueError("A weather snapshot requires a timezone-aware timestamp.")
+        if self._cache is not None:
+            return await self._cache.fetch(
+                "snapshot", trail, TrailWeather, lambda: self._fetch_weather(trail, as_of),
+                cacheable=lambda result: not result.unavailable_components,
+            )
+        return await self._fetch_weather(trail, as_of)
+
+    async def _fetch_weather(self, trail: TrailRead, as_of: datetime) -> TrailWeather:
         end = as_of.astimezone(UTC).replace(microsecond=0)
         start = end - timedelta(hours=24)
         unavailable: list[Component] = []
@@ -105,6 +118,14 @@ class WeatherService:
         )
 
     async def forecast(self, trail: TrailRead) -> TrailForecast:
+        if self._cache is not None:
+            return await self._cache.fetch(
+                "forecast", trail, TrailForecast, lambda: self._fetch_forecast(trail),
+                cacheable=lambda result: bool(result.periods),
+            )
+        return await self._fetch_forecast(trail)
+
+    async def _fetch_forecast(self, trail: TrailRead) -> TrailForecast:
         point = await self._nws.point(trail.latitude, trail.longitude)
         forecast = await self._nws.hourly(point)
         return TrailForecast(

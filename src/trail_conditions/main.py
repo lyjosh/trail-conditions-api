@@ -19,6 +19,7 @@ from trail_conditions.roads import RoadClient
 from trail_conditions.snowpack import SnowpackClient
 from trail_conditions.trails import router as trails_router
 from trail_conditions.weather import WeatherService
+from trail_conditions.weather_cache import WeatherCache
 from trail_conditions.weather_routes import router as weather_router
 
 
@@ -37,6 +38,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             NWSClient(http, settings.nws_user_agent),
             ElevationClient(http),
             SnowpackClient(http),
+            WeatherCache(redis) if redis is not None else None,
         )
         yield
 
