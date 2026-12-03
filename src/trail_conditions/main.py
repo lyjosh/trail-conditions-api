@@ -11,6 +11,7 @@ from trail_conditions.access import AccessService
 from trail_conditions.conditions_routes import router as conditions_router
 from trail_conditions.config import get_settings
 from trail_conditions.elevation import ElevationClient
+from trail_conditions.errors import register_error_handlers
 from trail_conditions.http_client import JsonClient
 from trail_conditions.nws import NWSClient
 from trail_conditions.planning_routes import router as planning_router
@@ -67,6 +68,7 @@ def create_app() -> FastAPI:
     app.include_router(conditions_router)
     app.include_router(planning_router)
     app.add_middleware(RateLimitMiddleware)
+    register_error_handlers(app)
     return app
 
 

@@ -69,3 +69,4 @@ Entries list completed tasks in order. Remaining work is the unlisted portion of
 3. Set configurable, bounded TTLs of two minutes for weather snapshots and ten minutes for forecasts. Cached weather retains its original observation reference timestamp. Default pytest: 101 passed, 1 skipped.
 4. Added per-client Redis fixed-window limits with atomic updates and Retry-After responses. Docs and health paths are exempt, and the limiter uses the connection identity provided by the server. Default pytest: 103 passed, 1 skipped.
 5. Applied a four-second HTTPX phase timeout and 12-second overall deadline per provider request. Transient HTTP or transport failures receive at most one retry and longer Retry-After directives are respected. Default pytest: 106 passed, 1 skipped.
+6. Centralized provider, database, and unexpected failure responses while preserving the existing HTTP detail format and hiding connection and query internals. Default pytest: 108 passed, 1 skipped.

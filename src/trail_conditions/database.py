@@ -11,16 +11,20 @@ from sqlalchemy.orm import Session, sessionmaker
 from trail_conditions.config import Settings, get_settings
 
 
+class DatabaseConfigurationError(RuntimeError):
+    """The application's database configuration is missing or invalid."""
+
+
 def build_engine(settings: Settings) -> Engine:
     if settings.database_url is None:
-        raise RuntimeError("Set TRAIL_DATABASE_URL before accessing the database.")
+        raise DatabaseConfigurationError("Set TRAIL_DATABASE_URL before accessing the database.")
 
     try:
         url = make_url(settings.database_url.get_secret_value())
     except (ArgumentError, ValueError):
-        raise RuntimeError("TRAIL_DATABASE_URL is not a valid SQLAlchemy URL.") from None
+        raise DatabaseConfigurationError("TRAIL_DATABASE_URL is not a valid SQLAlchemy URL.") from None
     if url.drivername != "postgresql+psycopg":
-        raise RuntimeError("TRAIL_DATABASE_URL must use the postgresql+psycopg driver.")
+        raise DatabaseConfigurationError("TRAIL_DATABASE_URL must use the postgresql+psycopg driver.")
 
     return create_engine(url, pool_pre_ping=True, connect_args={"connect_timeout": 5})
 

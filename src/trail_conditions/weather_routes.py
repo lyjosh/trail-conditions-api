@@ -3,8 +3,9 @@
 from datetime import UTC, datetime
 from typing import Annotated, cast
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Request
 
+from trail_conditions.errors import ForecastUnavailable
 from trail_conditions.http_client import UpstreamError
 from trail_conditions.schemas import TrailRead
 from trail_conditions.trails import get_trail
@@ -39,4 +40,4 @@ async def get_forecast(
     try:
         return await service.forecast(trail)
     except UpstreamError as error:
-        raise HTTPException(status_code=502, detail="NWS forecast unavailable") from error
+        raise ForecastUnavailable("NWS forecast unavailable") from error
