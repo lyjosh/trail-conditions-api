@@ -2,6 +2,7 @@
 
 from fastapi import APIRouter
 
+from trail_conditions.accounts.routes import router as accounts_router
 from trail_conditions.conditions_routes import router as conditions_router
 from trail_conditions.health import router as health_router
 from trail_conditions.planning_routes import router as planning_router
@@ -14,3 +15,4 @@ router.include_router(weather_router)
 router.include_router(conditions_router)
 router.include_router(planning_router)
 router.include_router(health_router)
+router.include_router(accounts_router)
