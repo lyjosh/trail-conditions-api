@@ -7,7 +7,7 @@ from re import fullmatch
 from typing import Any
 from urllib.parse import urlsplit
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from trail_conditions.http_client import JsonClient, UpstreamError
 
@@ -48,7 +48,7 @@ class ForecastPeriod(BaseModel):
 
 class HourlyForecast(BaseModel):
     updated_at: datetime | None
-    periods: list[ForecastPeriod]
+    periods: list[ForecastPeriod] = Field(min_length=1)
 
 
 class NWSClient:
@@ -143,13 +143,13 @@ class NWSClient:
         periods = props.get("periods")
         if not isinstance(periods, list):
             raise UpstreamError("NWS hourly forecast did not provide periods.")
-        forecast = [parse_forecast_period(period) for period in periods if isinstance(period, dict)]
+        parsed = [parse_forecast_period(period) for period in periods if isinstance(period, dict)]
+        forecast = [period for period in parsed if period is not None]
+        if not forecast:
+            raise UpstreamError("NWS hourly forecast did not provide any usable periods.")
         return HourlyForecast(
             updated_at=utc_timestamp(props.get("updateTime")),
-            periods=sorted(
-                (period for period in forecast if period is not None),
-                key=lambda period: period.starts_at,
-            ),
+            periods=sorted(forecast, key=lambda period: period.starts_at),
         )
 
 

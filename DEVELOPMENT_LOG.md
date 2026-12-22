@@ -76,3 +76,7 @@ Entries list completed tasks in order. Remaining work is the unlisted portion of
 10. Configured GitHub Actions for Python 3.12 and 3.13 with real Redis and PostGIS services, migration verification, and Compose deployment smoke tests. Live service tests can also run locally against explicitly configured test URLs. Default pytest: 112 passed, 2 skipped.
 11. Documented Compose deployment, settings, operations endpoints, cache and rate limit behavior, API examples, and how to enable both integration tests. Default pytest: 112 passed, 2 skipped.
 12. Prepared the 0.1.0 changelog, source archive and wheel. The local PostgreSQL/PostGIS run passed 113 tests with 93 percent statement coverage; real Redis is exercised in CI. Live health, readiness, catalog, and conditions requests returned HTTP 200. Hosted preflight passed Compose and exposed a schema-check failure. Scoped Alembic to application tables and verified the check locally with an unrelated schema on the search path. Day 5 complete and autonomous development ends here. Default pytest: 112 passed, 2 skipped.
+
+## Code review · December 22, 2026
+
+1. Fixed HTTP 200 responses for empty or entirely invalid NWS hourly forecasts. Both cases now return the documented HTTP 502, and forecast validation rejects empty cached payloads. Both endpoint regressions reproduced before the fix. Focused pytest passed 13 tests. Full pytest passed 114 tests with 2 skips because no PostGIS or Redis integration URLs were configured.

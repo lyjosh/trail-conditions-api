@@ -1,3 +1,5 @@
+from datetime import UTC, datetime, timedelta
+
 import pytest
 from fastapi import FastAPI
 from httpx import AsyncClient, MockTransport, Request, Response
@@ -27,8 +29,29 @@ async def test_unknown_weather_trail_and_forecast_upstream_error(
     assert failed.json() == {"detail": "NWS forecast unavailable"}
     assert requested == ["/points/47.9766,-123.5178"] * 2
     assert outbound.is_closed
-from datetime import UTC, datetime, timedelta
 
+
+@pytest.mark.parametrize("periods", [[], [{"startTime": "invalid"}]], ids=["empty", "invalid"])
+async def test_forecast_with_no_usable_periods_returns_502(
+    catalog_app: FastAPI, catalog_client: AsyncClient, monkeypatch: pytest.MonkeyPatch,
+    periods: list[dict[str, str]],
+) -> None:
+    def upstream(request: Request) -> Response:
+        if request.url.path.startswith("/points/"):
+            return Response(200, json={"properties": {
+                "forecastHourly": "https://api.weather.gov/gridpoints/SEW/1,2/forecast/hourly",
+                "observationStations": "https://api.weather.gov/gridpoints/SEW/1,2/stations",
+            }})
+        assert request.url.path == "/gridpoints/SEW/1,2/forecast/hourly"
+        return Response(200, json={"properties": {"periods": periods}})
+
+    outbound = AsyncClient(transport=MockTransport(upstream))
+    monkeypatch.setattr(main, "AsyncClient", lambda **kwargs: outbound)
+    async with catalog_app.router.lifespan_context(catalog_app):
+        response = await catalog_client.get("/trails/hurricane-hill/forecast")
+
+    assert response.status_code == 502
+    assert response.json() == {"detail": "NWS forecast unavailable"}
 
 
 async def test_weather_and_forecast_combine_provider_responses(
