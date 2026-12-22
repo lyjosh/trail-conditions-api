@@ -81,3 +81,7 @@ Entries list completed tasks in order. Remaining work is the unlisted portion of
 
 1. Fixed HTTP 200 responses for empty or entirely invalid NWS hourly forecasts. Both cases now return the documented HTTP 502, and forecast validation rejects empty cached payloads. Both endpoint regressions reproduced before the fix. Focused pytest passed 13 tests. Full pytest passed 114 tests with 2 skips because no PostGIS or Redis integration URLs were configured.
 2. Preserved positive precipitation totals below 0.005 mm by summing without two-decimal rounding, so conditions rules can distinguish small measured amounts from dry intervals. The regression reproduced before the fix. Focused pytest passed 34 tests. Full pytest passed 115 tests with the same 2 integration skips. Pip check found no broken requirements.
+
+## Hiking companion · Session 1
+
+The separate hiking companion roadmap begins after the Trail Conditions API release. The [Session 1 report](docs/sessions/SESSION_01.md) records its ten tasks, commit history, verification and blockers. See the [current handoff](docs/HANDOFF.md) before beginning Session 2.

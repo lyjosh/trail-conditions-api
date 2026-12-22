@@ -19,6 +19,13 @@ CSRF = {"X-CSRF-Protection": "1"}
 PASSWORD = "winter trails need layers"
 
 
+@pytest.fixture(autouse=True)
+def disable_external_mail(catalog_app: FastAPI) -> None:
+    settings = Settings(environment="development", auth_email_mode="disabled", _env_file=None)
+    catalog_app.state.settings = settings
+    catalog_app.dependency_overrides[get_settings] = lambda: settings
+
+
 @pytest.mark.anyio
 async def test_registration_normalizes_email_and_handles_duplicates(
     catalog_client: AsyncClient, catalog_app: FastAPI,

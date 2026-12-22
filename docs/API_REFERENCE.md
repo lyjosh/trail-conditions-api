@@ -16,3 +16,23 @@ The running API publishes JSON Schema at `/openapi.json` and interactive docs at
 | /ready | Database and configured Redis readiness. Failure returns 503. |
 
 Unknown trail slugs return 404. When enabled, trail rate limits return 429 and Retry-After. Preserve provider timestamps and the distinction between observed, estimated, official, and unavailable data in downstream clients.
+
+## Accounts
+
+Pass cookies with account requests and use `X-CSRF-Protection: 1` on every account write. Browser requests with an Origin header must be on the configured allowlist. Development uses a host-only `trail_session` cookie. Production uses `__Host-trail_session` over HTTPS. Both use HttpOnly and SameSite=Lax. Sessions expire after seven days by default, with no refresh on read. Login and logout can replace or clear the browser cookie. Keep responses and credentials out of persistent frontend caches.
+
+| Method and path | Request and outcome |
+| --- | --- |
+| POST /auth/register | JSON `email`, `password`. Returns generic 202 for new and duplicate normalized emails. Sends a verification message for new accounts when email is enabled. |
+| POST /auth/login | JSON `email`, `password`. Returns 204 with a session cookie or a generic 401 for invalid credentials. |
+| GET /auth/me | Returns `id`, `email`, `display_name`, `units`, and `email_verified_at`. Requires an active session. |
+| PATCH /auth/me | JSON with optional `display_name` (null clears it) and `units` (imperial or metric). Returns the updated account. Requires an active session. |
+| POST /auth/logout | Returns 204 and clears the cookie. Revokes the presented session when present. |
+| POST /auth/password-reset/request | JSON `email`. Returns generic 202 for valid input when delivery is configured. |
+| POST /auth/password-reset/confirm | JSON `token`, `password`. Returns 204 and revokes all of the account's sessions. Sign in again with the new password. |
+| POST /auth/email-verification/request | JSON `email`. Returns generic 202 for valid input when delivery is configured. |
+| POST /auth/email-verification/confirm | JSON `token`. Returns 204. Sign in as the account that received the link. |
+
+New passwords accept 15–128 characters. Email identifiers are validated, normalized and case-insensitive. Active sessions can access account settings before verification. Invalid or expired links return 400. Invalid bodies return 422 with a generic message. CSRF failures return 403. Throttled writes return 429 with Retry-After. Account writes return 503 during configured Redis failure. Email requests also return 503 when delivery is disabled.
+
+The verification and reset links point to `/verify-email#token=…` and `/reset-password#token=…` at the configured web origin. Before the frontend exists, take the token from the local Mailpit message and use the matching confirmation endpoint. Clear the fragment before subsequent frontend navigation and exclude account payloads and tokens from analytics. [Mailpit Docker documentation](https://mailpit.axllent.org/docs/install/docker/)

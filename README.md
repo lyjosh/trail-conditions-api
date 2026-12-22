@@ -130,3 +130,9 @@ python -m pytest
 Run the test suite with the Compose-managed PostGIS and Redis instances using `docker compose run --build --rm test`. The test service is activated explicitly and the API runtime image excludes its test dependencies.
 
 Most endpoint tests use an in-memory database and mock HTTP providers. Set `TRAIL_TEST_POSTGIS_URL` for the nearby integration test against a migrated database. It uses a temporary table seeded from the bundled catalog. Set `TRAIL_TEST_REDIS_URL` for the Redis integration test. It uses unique keys that expire automatically. GitHub Actions runs both integration tests and a Compose smoke test. Run `python -m alembic check` to check the migrated schema against the SQLAlchemy models.
+
+## Hiking companion accounts
+
+Session 1 adds backend registration, sessions, profile preferences, email verification and password reset. See the [account request and response contracts](docs/API_REFERENCE.md#accounts) and [session handoff](docs/HANDOFF.md).
+
+To test mail locally, set `TRAIL_AUTH_EMAIL_MODE=capture` in `.env` and run `docker compose --profile mail up --build --wait`. Open the [local Mailpit inbox](http://127.0.0.1:8025). Email verification and reset pages arrive with the frontend in Session 3. Use the confirmation endpoints to redeem links during backend development. [Mailpit Docker documentation](https://mailpit.axllent.org/docs/install/docker/)
