@@ -26,7 +26,7 @@ def build_engine(settings: Settings) -> Engine:
     if url.drivername != "postgresql+psycopg":
         raise DatabaseConfigurationError("TRAIL_DATABASE_URL must use the postgresql+psycopg driver.")
 
-    return create_engine(url, pool_pre_ping=True, connect_args={"connect_timeout": 5})
+    return create_engine(url, pool_pre_ping=True, hide_parameters=True, connect_args={"connect_timeout": 5})
 
 
 @lru_cache

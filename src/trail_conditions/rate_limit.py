@@ -21,15 +21,16 @@ return {count, ttl}
 
 
 class RateLimiter:
-    def __init__(self, redis: Redis, requests: int, window_seconds: int) -> None:
+    def __init__(self, redis: Redis, requests: int, window_seconds: int, *, namespace: str = "rate") -> None:
         self._redis = redis
+        self._namespace = namespace
         self.requests = requests
         self._window_ms = window_seconds * 1000
 
     async def retry_after(self, client: str) -> int | None:
         digest = sha256(client.encode()).hexdigest()
         count, remaining_ms = await self._redis.eval(
-            INCREMENT_WINDOW, 1, f"trail-conditions:rate:v1:{digest}", self._window_ms
+            INCREMENT_WINDOW, 1, f"trail-conditions:{self._namespace}:v1:{digest}", self._window_ms
         )
         return max(1, ceil(remaining_ms / 1000)) if count > self.requests else None
 

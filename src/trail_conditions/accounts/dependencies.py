@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from trail_conditions.accounts.models import User, UserSession
+from trail_conditions.accounts.security import enforce_csrf
 from trail_conditions.accounts.sessions import request_session_digest
 from trail_conditions.config import Settings, get_settings
 from trail_conditions.database import get_session
@@ -17,6 +18,7 @@ AccountSettings = Annotated[Settings, Depends(get_settings)]
 
 
 def require_user(request: Request, db: AccountDB, settings: AccountSettings) -> User:
+    enforce_csrf(request, settings)
     digest = request_session_digest(request, settings)
     if digest is not None:
         user = db.scalar(

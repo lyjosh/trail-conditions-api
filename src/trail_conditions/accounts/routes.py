@@ -2,7 +2,9 @@
 
 from collections.abc import Awaitable, Callable
 
-from fastapi import APIRouter, HTTPException, Request, Response
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
 from sqlalchemy import select
@@ -13,6 +15,7 @@ from trail_conditions.accounts.dependencies import AccountDB, AccountSettings, C
 from trail_conditions.accounts.models import User
 from trail_conditions.accounts.passwords import dummy_hash, hasher, verify_password
 from trail_conditions.accounts.schemas import AccountRead, AccountUpdate, LoginInput, Message, RegistrationInput
+from trail_conditions.accounts.security import SAFE_METHODS, enforce_auth_limit, enforce_csrf
 from trail_conditions.accounts.sessions import (
     clear_session_cookie,
     create_session,
@@ -28,7 +31,16 @@ class AccountRoute(APIRoute):
 
         async def handle(request: Request) -> Response:
             try:
+                settings = request.app.state.settings
+                enforce_csrf(request, settings)
+                if request.method not in SAFE_METHODS:
+                    host = request.client.host if request.client else "unknown"
+                    await enforce_auth_limit(request, settings, f"ip:{host}")
                 response = await handler(request)
+            except HTTPException as error:
+                response = JSONResponse(
+                    {"detail": error.detail}, status_code=error.status_code, headers=error.headers,
+                )
             except RequestValidationError:
                 response = JSONResponse({"detail": "Invalid account input"}, status_code=422)
             response.headers["Cache-Control"] = "no-store"
@@ -37,7 +49,17 @@ class AccountRoute(APIRoute):
         return handle
 
 
-router = APIRouter(prefix="/auth", tags=["accounts"], route_class=AccountRoute)
+router = APIRouter(
+    prefix="/auth",
+    tags=["accounts"],
+    route_class=AccountRoute,
+    responses={422: {"model": Message, "description": "Invalid account input"}},
+)
+
+
+async def limit_login(payload: LoginInput, request: Request) -> LoginInput:
+    await enforce_auth_limit(request, request.app.state.settings, f"login:{payload.email}")
+    return payload
 
 
 @router.post("/register", status_code=202, response_model=Message)
@@ -57,7 +79,7 @@ def register(payload: RegistrationInput, db: AccountDB) -> Message:
 
 @router.post("/login", status_code=204)
 def login(
-    payload: LoginInput, request: Request, response: Response, db: AccountDB,
+    payload: Annotated[LoginInput, Depends(limit_login)], request: Request, response: Response, db: AccountDB,
     settings: AccountSettings,
 ) -> None:
     candidate = db.execute(select(User.id, User.password_hash).where(User.email == payload.email)).one_or_none()

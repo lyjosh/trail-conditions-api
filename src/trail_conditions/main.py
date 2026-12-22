@@ -5,6 +5,7 @@ from contextlib import AsyncExitStack, asynccontextmanager
 from importlib.metadata import version
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from httpx import AsyncClient
 
 from trail_conditions.access import AccessService
@@ -37,6 +38,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             RateLimiter(redis, settings.rate_limit_requests, settings.rate_limit_window_seconds)
             if redis is not None else None
         )
+        app.state.auth_rate_limiter = (
+            RateLimiter(
+                redis, settings.auth_rate_limit_requests, settings.auth_rate_limit_window_seconds,
+                namespace="auth-rate",
+            )
+            if redis is not None else None
+        )
         cache = None
         if redis is not None:
             cache = WeatherCache(
@@ -62,9 +70,19 @@ def create_app() -> FastAPI:
         description="Washington hiking trail information and nearby weather data.",
         lifespan=lifespan,
     )
+    settings = get_settings()
+    app.state.settings = settings
     app.include_router(router)
     app.add_middleware(RateLimitMiddleware)
     app.add_middleware(RequestLoggingMiddleware)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.auth_allowed_origins,
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PATCH", "DELETE"],
+        allow_headers=["Content-Type", "X-CSRF-Protection"],
+        expose_headers=["Retry-After", "X-Request-ID"],
+    )
     register_error_handlers(app)
     return app
 
