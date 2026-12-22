@@ -127,4 +127,6 @@ When Redis is configured, successful weather and forecast payloads are cached. C
 python -m pytest
 ```
 
+Run the test suite with the Compose-managed PostGIS and Redis instances using `docker compose run --build --rm test`. The test service is activated explicitly and the API runtime image excludes its test dependencies.
+
 Most endpoint tests use an in-memory database and mock HTTP providers. Set `TRAIL_TEST_POSTGIS_URL` for the nearby integration test against a migrated database. It uses a temporary table seeded from the bundled catalog. Set `TRAIL_TEST_REDIS_URL` for the Redis integration test. It uses unique keys that expire automatically. GitHub Actions runs both integration tests and a Compose smoke test. Run `python -m alembic check` to check the migrated schema against the SQLAlchemy models.

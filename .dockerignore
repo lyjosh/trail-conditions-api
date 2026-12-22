@@ -8,6 +8,8 @@
 !alembic.ini
 !migrations/
 !migrations/**
+!tests/
+!tests/**
 **/__pycache__/
 **/*.pyc
 **/*.egg-info/

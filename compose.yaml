@@ -56,5 +56,21 @@ services:
       timeout: 6s
       retries: 12
 
+  test:
+    <<: *app
+    profiles: ["test"]
+    image: trail-conditions-api:test
+    build:
+      context: .
+      target: test
+    environment:
+      TRAIL_TEST_POSTGIS_URL: "postgresql+psycopg://trail_conditions:${TRAIL_COMPOSE_DB_PASSWORD:?Set TRAIL_COMPOSE_DB_PASSWORD}@db:5432/trail_conditions"
+      TRAIL_TEST_REDIS_URL: redis://redis:6379/0
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
 volumes:
   trail-db:

@@ -23,3 +23,7 @@ The weather layer combines NWS observations and forecasts, USGS elevation with c
 | React | Public explore and trail details, account routes, and protected trip tools |
 
 The public API remains accessible to guests. Private endpoints obtain identity from the accounts module and enforce ownership at the query boundary. Use same-origin hosting or an explicit credentialed CORS allowlist. Keep frontend server state in TanStack Query and viewport/camera state in MapLibre. Future AWS deployment targets S3/CloudFront, ECS, RDS with PostGIS, ElastiCache, Secrets Manager and CloudWatch.
+
+## Baseline verification
+
+At 5eda83f, Python 3.13.9 reported 115 passed and 2 skipped. The skips required local PostGIS and Redis integration URLs. The web checkout contained only LICENSE and there was no previous hiking companion handoff.
