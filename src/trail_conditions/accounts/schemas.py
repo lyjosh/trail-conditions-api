@@ -1,9 +1,11 @@
 """Validate account inputs and expose public account fields."""
 
-from typing import Annotated
+from datetime import datetime
+from typing import Annotated, Literal
+from uuid import UUID
 
 from email_validator import EmailNotValidError, validate_email
-from pydantic import BaseModel, Field, SecretStr, field_validator
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, StringConstraints, field_validator
 
 NewPassword = Annotated[SecretStr, Field(min_length=15, max_length=128)]
 
@@ -31,3 +33,20 @@ class Message(BaseModel):
 
 class LoginInput(EmailInput):
     password: Annotated[SecretStr, Field(min_length=1, max_length=128)]
+
+
+class AccountRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    email: str
+    display_name: str | None
+    units: Literal["imperial", "metric"]
+    email_verified_at: datetime | None
+
+
+class AccountUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    display_name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)] | None = None
+    units: Literal["imperial", "metric"] = "imperial"

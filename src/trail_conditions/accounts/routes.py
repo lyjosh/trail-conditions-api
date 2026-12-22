@@ -1,27 +1,25 @@
 """HTTP endpoints for account registration and access."""
 
 from collections.abc import Awaitable, Callable
-from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
 from starlette.responses import JSONResponse
 
+from trail_conditions.accounts.dependencies import AccountDB, AccountSettings, CurrentUser
 from trail_conditions.accounts.models import User
 from trail_conditions.accounts.passwords import dummy_hash, hasher, verify_password
-from trail_conditions.accounts.schemas import LoginInput, Message, RegistrationInput
+from trail_conditions.accounts.schemas import AccountRead, AccountUpdate, LoginInput, Message, RegistrationInput
 from trail_conditions.accounts.sessions import (
+    clear_session_cookie,
     create_session,
     request_session_digest,
     revoke_session,
     set_session_cookie,
 )
-from trail_conditions.config import Settings, get_settings
-from trail_conditions.database import get_session
 
 
 class AccountRoute(APIRoute):
@@ -40,8 +38,6 @@ class AccountRoute(APIRoute):
 
 
 router = APIRouter(prefix="/auth", tags=["accounts"], route_class=AccountRoute)
-AccountDB = Annotated[Session, Depends(get_session)]
-AccountSettings = Annotated[Settings, Depends(get_settings)]
 
 
 @router.post("/register", status_code=202, response_model=Message)
@@ -83,3 +79,25 @@ def login(
     token = create_session(db, user.id, settings)
     db.commit()
     set_session_cookie(response, token, settings)
+
+
+@router.get("/me", response_model=AccountRead)
+def read_account(user: CurrentUser) -> AccountRead:
+    return AccountRead.model_validate(user)
+
+
+@router.patch("/me", response_model=AccountRead)
+def update_account(payload: AccountUpdate, user: CurrentUser, db: AccountDB) -> AccountRead:
+    for field, value in payload.model_dump(exclude_unset=True).items():
+        setattr(user, field, value)
+    db.commit()
+    return AccountRead.model_validate(user)
+
+
+@router.post("/logout", status_code=204)
+def logout(request: Request, response: Response, db: AccountDB, settings: AccountSettings) -> None:
+    digest = request_session_digest(request, settings)
+    if digest is not None:
+        revoke_session(db, digest)
+        db.commit()
+    clear_session_cookie(response, settings)

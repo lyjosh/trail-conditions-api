@@ -1,9 +1,9 @@
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi import FastAPI
 from httpx import AsyncClient
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from trail_conditions.accounts.models import User, UserSession
 from trail_conditions.accounts.passwords import hasher
@@ -81,3 +81,48 @@ async def test_login_creates_and_rotates_session(catalog_client: AsyncClient, ca
         assert (sessions[0].expires_at - sessions[0].created_at).total_seconds() == 604800
     finally:
         db_generator.close()
+
+
+@pytest.mark.anyio
+async def test_account_settings_and_logout(catalog_client: AsyncClient) -> None:
+    assert (await catalog_client.get("/auth/me")).status_code == 401
+    assert (await catalog_client.patch("/auth/me", json={"units": "metric"})).status_code == 401
+    payload = {"email": "hiker@example.com", "password": PASSWORD}
+    await catalog_client.post("/auth/register", json=payload)
+    await catalog_client.post("/auth/login", json=payload)
+    token = catalog_client.cookies["trail_session"]
+
+    response = await catalog_client.get("/auth/me")
+    assert response.status_code == 200
+    assert set(response.json()) == {"id", "email", "units", "display_name", "email_verified_at"}
+    assert response.json()["units"] == "imperial"
+    patch = {"display_name": " Cedar ", "units": "metric"}
+    assert (await catalog_client.patch("/auth/me", json=patch)).status_code == 200
+    account = (await catalog_client.get("/auth/me")).json()
+    assert account["display_name"] == "Cedar"
+    assert account["units"] == "metric"
+    assert (await catalog_client.patch("/auth/me", json={"email_verified_at": "now"})).status_code == 422
+
+    response = await catalog_client.post("/auth/logout")
+    assert response.status_code == 204
+    assert "Max-Age=0" in response.headers["Set-Cookie"]
+    assert "trail_session" not in catalog_client.cookies
+    assert (await catalog_client.get("/auth/me", headers={"Cookie": f"trail_session={token}"})).status_code == 401
+
+
+@pytest.mark.anyio
+async def test_expired_session_is_rejected(catalog_client: AsyncClient, catalog_app: FastAPI) -> None:
+    payload = {"email": "hiker@example.com", "password": PASSWORD}
+    await catalog_client.post("/auth/register", json=payload)
+    await catalog_client.post("/auth/login", json=payload)
+    db_generator = catalog_app.dependency_overrides[get_session]()
+    try:
+        db = next(db_generator)
+        now = datetime.now(UTC)
+        db.execute(update(UserSession).values(
+            created_at=now - timedelta(days=2), expires_at=now - timedelta(days=1)
+        ))
+        db.commit()
+    finally:
+        db_generator.close()
+    assert (await catalog_client.get("/auth/me")).status_code == 401

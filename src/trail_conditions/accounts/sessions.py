@@ -6,6 +6,7 @@ from secrets import token_urlsafe
 from uuid import UUID
 
 from fastapi import Request, Response
+from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
 from trail_conditions.accounts.models import UserSession
@@ -26,11 +27,8 @@ def request_session_digest(request: Request, settings: Settings) -> str | None:
 
 
 def revoke_session(db: Session, digest: str | None) -> None:
-    if digest is None:
-        return
-    session = db.get(UserSession, digest)
-    if session is not None:
-        db.delete(session)
+    if digest is not None:
+        db.execute(delete(UserSession).where(UserSession.token_digest == digest))
 
 
 def create_session(db: Session, user_id: UUID, settings: Settings) -> str:
@@ -50,6 +48,16 @@ def set_session_cookie(response: Response, token: str, settings: Settings) -> No
         cookie_name(settings),
         token,
         max_age=settings.auth_session_ttl_seconds,
+        secure=settings.environment == "production",
+        httponly=True,
+        samesite="lax",
+        path="/",
+    )
+
+
+def clear_session_cookie(response: Response, settings: Settings) -> None:
+    response.delete_cookie(
+        cookie_name(settings),
         secure=settings.environment == "production",
         httponly=True,
         samesite="lax",
