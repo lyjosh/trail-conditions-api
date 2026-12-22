@@ -36,3 +36,12 @@ def test_precipitation_distinguishes_missing_from_measured_zero() -> None:
     assert partial.measured_mm == 0
     assert partial.measured_hours == 1
     assert partial.complete is False
+
+
+def test_precipitation_preserves_a_positive_trace_in_a_complete_window() -> None:
+    end = START + timedelta(hours=2)
+    result = summarize_precipitation([reading(60, 0), reading(120, 0.004)], START, end)
+
+    assert result.measured_mm == 0.004
+    assert result.measured_hours == 2
+    assert result.complete is True

@@ -2,7 +2,7 @@
 
 from collections.abc import Iterable
 from datetime import datetime, timedelta
-from math import isfinite
+from math import fsum, isfinite
 
 from pydantic import BaseModel
 
@@ -41,7 +41,7 @@ def summarize_precipitation(
     return PrecipitationSummary(
         starts_at=start,
         ends_at=end,
-        measured_mm=round(sum(readings), 2) if readings else None,
+        measured_mm=fsum(readings) if readings else None,
         measured_hours=len(readings),
         complete=ONE_HOUR * len(readings) == end - start,
     )

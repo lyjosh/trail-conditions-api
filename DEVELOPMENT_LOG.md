@@ -80,3 +80,4 @@ Entries list completed tasks in order. Remaining work is the unlisted portion of
 ## Code review · December 22, 2026
 
 1. Fixed HTTP 200 responses for empty or entirely invalid NWS hourly forecasts. Both cases now return the documented HTTP 502, and forecast validation rejects empty cached payloads. Both endpoint regressions reproduced before the fix. Focused pytest passed 13 tests. Full pytest passed 114 tests with 2 skips because no PostGIS or Redis integration URLs were configured.
+2. Preserved positive precipitation totals below 0.005 mm by summing without two-decimal rounding, so conditions rules can distinguish small measured amounts from dry intervals. The regression reproduced before the fix. Focused pytest passed 34 tests. Full pytest passed 115 tests with the same 2 integration skips. Pip check found no broken requirements.
