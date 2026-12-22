@@ -27,3 +27,7 @@ class RegistrationInput(EmailInput):
 
 class Message(BaseModel):
     detail: str
+
+
+class LoginInput(EmailInput):
+    password: Annotated[SecretStr, Field(min_length=1, max_length=128)]

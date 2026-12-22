@@ -1,11 +1,13 @@
 from datetime import datetime
 
 import pytest
+from fastapi import FastAPI
 from httpx import AsyncClient
 from sqlalchemy import select
 
-from trail_conditions.accounts.models import User
+from trail_conditions.accounts.models import User, UserSession
 from trail_conditions.accounts.passwords import hasher
+from trail_conditions.accounts.sessions import token_digest
 from trail_conditions.database import get_session
 
 PASSWORD = "winter trails need layers"
@@ -13,7 +15,7 @@ PASSWORD = "winter trails need layers"
 
 @pytest.mark.anyio
 async def test_registration_normalizes_email_and_handles_duplicates(
-    catalog_client: AsyncClient, catalog_app,
+    catalog_client: AsyncClient, catalog_app: FastAPI,
 ) -> None:
     first = await catalog_client.post(
         "/auth/register", json={"email": " Hiker@Example.COM ", "password": PASSWORD}
@@ -50,3 +52,32 @@ async def test_registration_validation_redacts_inputs(
     assert response.status_code == 422
     assert response.json() == {"detail": "Invalid account input"}
     assert response.headers["Cache-Control"] == "no-store"
+
+
+@pytest.mark.anyio
+async def test_login_creates_and_rotates_session(catalog_client: AsyncClient, catalog_app: FastAPI) -> None:
+    payload = {"email": "hiker@example.com", "password": PASSWORD}
+    await catalog_client.post("/auth/register", json=payload)
+    for invalid in ({"password": "wrong"}, {"email": "absent@example.com"}):
+        response = await catalog_client.post("/auth/login", json=payload | invalid)
+        assert response.status_code == 401
+        assert response.json() == {"detail": "Invalid email or password"}
+        assert "Set-Cookie" not in response.headers
+
+    response = await catalog_client.post("/auth/login", json=payload)
+    assert response.status_code == 204
+    assert "HttpOnly" in response.headers["Set-Cookie"]
+    assert "SameSite=lax" in response.headers["Set-Cookie"]
+    first_token = catalog_client.cookies["trail_session"]
+    response = await catalog_client.post("/auth/login", json=payload)
+    assert response.status_code == 204
+    token = catalog_client.cookies["trail_session"]
+    assert token != first_token
+    db_generator = catalog_app.dependency_overrides[get_session]()
+    try:
+        sessions = list(next(db_generator).scalars(select(UserSession)))
+        assert len(sessions) == 1
+        assert sessions[0].token_digest == token_digest(token)
+        assert (sessions[0].expires_at - sessions[0].created_at).total_seconds() == 604800
+    finally:
+        db_generator.close()
