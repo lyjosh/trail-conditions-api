@@ -50,3 +50,11 @@ class AccountUpdate(BaseModel):
 
     display_name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)] | None = None
     units: Literal["imperial", "metric"] = "imperial"
+
+
+class TokenInput(BaseModel):
+    token: Annotated[SecretStr, Field(min_length=43, max_length=43)]
+
+
+class PasswordResetInput(TokenInput):
+    password: NewPassword

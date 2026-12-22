@@ -4,7 +4,7 @@ from functools import lru_cache
 from typing import Literal
 from urllib.parse import urlsplit
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import EmailStr, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -21,6 +21,15 @@ class Settings(BaseSettings):
     ])
     auth_rate_limit_requests: int = Field(default=12, ge=1, le=1000)
     auth_rate_limit_window_seconds: int = Field(default=60, ge=1, le=3600)
+    auth_email_mode: Literal["disabled", "capture", "smtp"] = "disabled"
+    auth_web_origin: str = "http://127.0.0.1:5173"
+    auth_email_from: EmailStr = "no-reply@example.com"
+    auth_smtp_host: str | None = None
+    auth_smtp_port: int | None = Field(default=None, ge=1, le=65535)
+    auth_smtp_username: str | None = None
+    auth_smtp_password: SecretStr | None = None
+    auth_reset_ttl_seconds: int = Field(default=1800, ge=60, le=86400)
+    auth_verify_ttl_seconds: int = Field(default=86400, ge=60, le=604800)
     database_url: SecretStr | None = None
     redis_url: SecretStr | None = None
     weather_cache_ttl_seconds: int = Field(default=120, ge=1, le=600)
@@ -54,6 +63,16 @@ class Settings(BaseSettings):
                 or any(char in parsed.netloc for char in "*\\%")
             ):
                 raise ValueError("TRAIL_AUTH_ALLOWED_ORIGINS must contain exact origins")
+        if self.auth_email_mode != "disabled" and self.auth_web_origin not in self.auth_allowed_origins:
+            raise ValueError("TRAIL_AUTH_WEB_ORIGIN must be an allowed origin when email is enabled")
+        if self.auth_email_mode == "capture" and (
+            production or self.auth_smtp_host not in {None, "mailpit", "localhost", "127.0.0.1", "::1"}
+        ):
+            raise ValueError("Capture mode requires a local mail sink in development")
+        if self.auth_email_mode == "smtp" and (
+            not self.auth_smtp_host or (self.auth_smtp_username is None) != (self.auth_smtp_password is None)
+        ):
+            raise ValueError("SMTP mode requires a host and either both credentials or neither")
         return self
 
 

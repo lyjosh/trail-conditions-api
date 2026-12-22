@@ -6,7 +6,8 @@ from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select, update
 
-from trail_conditions.accounts.models import User, UserSession
+from trail_conditions.accounts import recovery
+from trail_conditions.accounts.models import AccountToken, User, UserSession
 from trail_conditions.accounts.passwords import hasher
 from trail_conditions.accounts.sessions import token_digest
 from trail_conditions.config import Settings, get_settings
@@ -198,3 +199,97 @@ async def test_production_cookie_is_secure(catalog_app: FastAPI) -> None:
             assert "Secure" in cookie and "HttpOnly" in cookie and "SameSite=lax" in cookie
             assert "Domain=" not in cookie and "Path=/" in cookie
             assert (await client.get("/auth/me")).status_code == 200
+
+
+@pytest.fixture
+def mailbox(catalog_app: FastAPI, monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str]]:
+    settings = Settings(auth_email_mode="capture", _env_file=None)
+    catalog_app.state.settings = settings
+    catalog_app.dependency_overrides[get_settings] = lambda: settings
+    messages: list[tuple[str, str]] = []
+
+    def capture(_: Settings, recipient: str, subject: str, link: str) -> None:
+        messages.append((recipient, link))
+
+    monkeypatch.setattr(recovery, "send_account_link", capture)
+    return messages
+
+
+@pytest.mark.anyio
+async def test_email_verification_requires_owner_and_single_use(
+    catalog_client: AsyncClient, mailbox: list[tuple[str, str]],
+) -> None:
+    payload = {"email": "hiker@example.com", "password": PASSWORD}
+    assert (await catalog_client.post("/auth/register", headers=CSRF, json=payload)).status_code == 202
+    recipient, link = mailbox[0]
+    assert recipient == payload["email"]
+    assert link.startswith("http://127.0.0.1:5173/verify-email#token=")
+    confirm = {"token": link.split("#token=")[1]}
+    path = "/auth/email-verification/confirm"
+    assert (await catalog_client.post(path, headers=CSRF, json=confirm)).status_code == 401
+    other = payload | {"email": "other@example.com"}
+    await catalog_client.post("/auth/register", headers=CSRF, json=other)
+    await catalog_client.post("/auth/login", headers=CSRF, json=other)
+    assert (await catalog_client.post(path, headers=CSRF, json=confirm)).status_code == 400
+    await catalog_client.post("/auth/login", headers=CSRF, json=payload)
+    assert (await catalog_client.post(path, headers=CSRF, json=confirm)).status_code == 204
+    account = (await catalog_client.get("/auth/me")).json()
+    assert account["email_verified_at"] is not None
+    assert (await catalog_client.post(path, headers=CSRF, json=confirm)).status_code == 400
+    assert (await catalog_client.post(
+        "/auth/email-verification/request", headers=CSRF, json={"email": payload["email"]},
+    )).status_code == 202
+    assert len(mailbox) == 2
+
+
+@pytest.mark.anyio
+async def test_password_reset_expiry_reuse_and_revocation(
+    catalog_client: AsyncClient, catalog_app: FastAPI, mailbox: list[tuple[str, str]],
+) -> None:
+    payload = {"email": "hiker@example.com", "password": PASSWORD}
+    await catalog_client.post("/auth/register", headers=CSRF, json=payload)
+    await catalog_client.post("/auth/login", headers=CSRF, json=payload)
+    request_path = "/auth/password-reset/request"
+    confirm_path = "/auth/password-reset/confirm"
+    known = await catalog_client.post(request_path, headers=CSRF, json={"email": payload["email"]})
+    unknown = await catalog_client.post(request_path, headers=CSRF, json={"email": "unknown@example.com"})
+    assert known.status_code == unknown.status_code == 202
+    assert known.json() == unknown.json()
+    assert len(mailbox) == 2
+    expired = mailbox[-1][1].split("#token=")[1]
+    db_generator = catalog_app.dependency_overrides[get_session]()
+    try:
+        db = next(db_generator)
+        now = datetime.now(UTC)
+        db.execute(update(AccountToken).where(AccountToken.purpose == "reset_password").values(
+            created_at=now - timedelta(days=2), expires_at=now - timedelta(days=1),
+        ))
+        db.commit()
+    finally:
+        db_generator.close()
+    new_password = "bring extra water on hot days"
+    assert (await catalog_client.post(
+        confirm_path, headers=CSRF, json={"token": expired, "password": new_password},
+    )).status_code == 400
+
+    await catalog_client.post(request_path, headers=CSRF, json={"email": payload["email"]})
+    assert len(mailbox) == 3
+    link = mailbox[-1][1]
+    assert link.startswith("http://127.0.0.1:5173/reset-password#token=")
+    confirm = {"token": link.split("#token=")[1], "password": new_password}
+    assert (await catalog_client.post(confirm_path, headers=CSRF, json=confirm)).status_code == 204
+    assert (await catalog_client.get("/auth/me")).status_code == 401
+    assert (await catalog_client.post(confirm_path, headers=CSRF, json=confirm)).status_code == 400
+    assert (await catalog_client.post("/auth/login", headers=CSRF, json=payload)).status_code == 401
+    assert (await catalog_client.post(
+        "/auth/login", headers=CSRF, json=payload | {"password": new_password},
+    )).status_code == 204
+
+
+@pytest.mark.anyio
+async def test_recovery_reports_disabled_delivery_for_all_accounts(catalog_client: AsyncClient) -> None:
+    result = await catalog_client.post(
+        "/auth/password-reset/request", headers=CSRF, json={"email": "hiker@example.com"},
+    )
+    assert result.status_code == 503
+    assert result.json() == {"detail": "Account email delivery is disabled"}

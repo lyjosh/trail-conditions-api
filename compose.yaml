@@ -14,6 +14,11 @@ x-app: &app
     TRAIL_AUTH_SESSION_TTL_SECONDS: "${TRAIL_AUTH_SESSION_TTL_SECONDS:-604800}"
     TRAIL_AUTH_RATE_LIMIT_REQUESTS: "${TRAIL_AUTH_RATE_LIMIT_REQUESTS:-12}"
     TRAIL_AUTH_RATE_LIMIT_WINDOW_SECONDS: "${TRAIL_AUTH_RATE_LIMIT_WINDOW_SECONDS:-60}"
+    TRAIL_AUTH_EMAIL_MODE: "${TRAIL_AUTH_EMAIL_MODE:-disabled}"
+    TRAIL_AUTH_WEB_ORIGIN: "${TRAIL_AUTH_WEB_ORIGIN:-http://127.0.0.1:5173}"
+    TRAIL_AUTH_EMAIL_FROM: "${TRAIL_AUTH_EMAIL_FROM:-no-reply@example.com}"
+    TRAIL_AUTH_RESET_TTL_SECONDS: "${TRAIL_AUTH_RESET_TTL_SECONDS:-1800}"
+    TRAIL_AUTH_VERIFY_TTL_SECONDS: "${TRAIL_AUTH_VERIFY_TTL_SECONDS:-86400}"
     TRAIL_LOG_LEVEL: "${TRAIL_LOG_LEVEL:-INFO}"
 
 services:
@@ -60,6 +65,12 @@ services:
       interval: 5s
       timeout: 6s
       retries: 12
+
+  mailpit:
+    image: axllent/mailpit:v1.27.4
+    profiles: ["mail"]
+    ports:
+      - "127.0.0.1:8025:8025"
 
   test:
     <<: *app

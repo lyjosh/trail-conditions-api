@@ -1,20 +1,25 @@
 """HTTP endpoints for account registration and access."""
 
 from collections.abc import Awaitable, Callable
-
+from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import sessionmaker
 from starlette.responses import JSONResponse
 
 from trail_conditions.accounts.dependencies import AccountDB, AccountSettings, CurrentUser
-from trail_conditions.accounts.models import User
+from trail_conditions.accounts.models import User, UserSession
 from trail_conditions.accounts.passwords import dummy_hash, hasher, verify_password
-from trail_conditions.accounts.schemas import AccountRead, AccountUpdate, LoginInput, Message, RegistrationInput
+from trail_conditions.accounts.recovery import consume_token, issue_account_link
+from trail_conditions.accounts.schemas import (
+    AccountRead, AccountUpdate, EmailInput, LoginInput, Message, PasswordResetInput,
+    RegistrationInput, TokenInput,
+)
 from trail_conditions.accounts.security import SAFE_METHODS, enforce_auth_limit, enforce_csrf
 from trail_conditions.accounts.sessions import (
     clear_session_cookie,
@@ -63,7 +68,9 @@ async def limit_login(payload: LoginInput, request: Request) -> LoginInput:
 
 
 @router.post("/register", status_code=202, response_model=Message)
-def register(payload: RegistrationInput, db: AccountDB) -> Message:
+def register(
+    payload: RegistrationInput, db: AccountDB, settings: AccountSettings, background: BackgroundTasks,
+) -> Message:
     user = User(email=payload.email, password_hash=hasher.hash(payload.password.get_secret_value()))
     db.add(user)
     try:
@@ -74,6 +81,11 @@ def register(payload: RegistrationInput, db: AccountDB) -> Message:
         sqlite_duplicate = str(error.orig) == "UNIQUE constraint failed: users.email"
         if constraint != "uq_users_email" and not sqlite_duplicate:
             raise
+    else:
+        if settings.auth_email_mode != "disabled":
+            background.add_task(
+                issue_account_link, sessionmaker(bind=db.get_bind()), settings, payload.email, "verify_email",
+            )
     return Message(detail="Registration request accepted")
 
 
@@ -123,3 +135,49 @@ def logout(request: Request, response: Response, db: AccountDB, settings: Accoun
         revoke_session(db, digest)
         db.commit()
     clear_session_cookie(response, settings)
+
+
+async def limit_delivery(payload: EmailInput, request: Request) -> EmailInput:
+    settings = request.app.state.settings
+    if settings.auth_email_mode == "disabled":
+        raise HTTPException(503, "Account email delivery is disabled")
+    await enforce_auth_limit(request, settings, f"delivery:{payload.email}")
+    return payload
+
+
+DeliveryInput = Annotated[EmailInput, Depends(limit_delivery)]
+
+
+@router.post("/password-reset/request", status_code=202, response_model=Message)
+def request_password_reset(
+    payload: DeliveryInput, background: BackgroundTasks, db: AccountDB, settings: AccountSettings,
+) -> Message:
+    background.add_task(
+        issue_account_link, sessionmaker(bind=db.get_bind()), settings, payload.email, "reset_password",
+    )
+    return Message(detail="If this email is eligible, an account link will be sent")
+
+
+@router.post("/password-reset/confirm", status_code=204)
+def reset_password(payload: PasswordResetInput, db: AccountDB) -> None:
+    user = consume_token(db, payload.token.get_secret_value(), "reset_password")
+    user.password_hash = hasher.hash(payload.password.get_secret_value())
+    db.execute(delete(UserSession).where(UserSession.user_id == user.id))
+    db.commit()
+
+
+@router.post("/email-verification/request", status_code=202, response_model=Message)
+def request_verification(
+    payload: DeliveryInput, background: BackgroundTasks, db: AccountDB, settings: AccountSettings,
+) -> Message:
+    background.add_task(
+        issue_account_link, sessionmaker(bind=db.get_bind()), settings, payload.email, "verify_email",
+    )
+    return Message(detail="If this email is eligible, an account link will be sent")
+
+
+@router.post("/email-verification/confirm", status_code=204)
+def verify_email(payload: TokenInput, user: CurrentUser, db: AccountDB) -> None:
+    verified = consume_token(db, payload.token.get_secret_value(), "verify_email", owner_id=user.id)
+    verified.email_verified_at = datetime.now(UTC)
+    db.commit()
