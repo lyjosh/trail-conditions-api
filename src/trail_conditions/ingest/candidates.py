@@ -10,7 +10,7 @@ from trail_conditions.catalog.schemas import Source
 
 
 def feature(
-    geometry: dict[str, Any], kind: str, name: str | None, source: Source, **attributes: Any,
+    geometry: dict[str, Any] | None, kind: str, name: str | None, source: Source, **attributes: Any,
 ) -> dict[str, Any]:
     return {
         "type": "Feature",

@@ -29,6 +29,7 @@ dependencies = [
 geo = [
     "defusedxml>=0.7,<1",
     "geopandas>=1,<2",
+    "osmium>=4,<5",
     "shapely>=2,<3",
 ]
 dev = [

@@ -2,6 +2,7 @@
 
 from argparse import ArgumentParser
 from dataclasses import asdict
+from datetime import datetime
 import json
 from pathlib import Path
 import sys
@@ -13,6 +14,7 @@ from trail_conditions.database import DatabaseConfigurationError, get_session_fa
 from trail_conditions.ingest.candidates import write_candidates
 from trail_conditions.ingest.gis import read_gpx, read_vector
 from trail_conditions.ingest.importer import import_dataset
+from trail_conditions.ingest.osm import read_osm
 from trail_conditions.ingest.schemas import ImportDataset
 
 
@@ -43,11 +45,21 @@ def main(argv: list[str] | None = None) -> int:
             adapter.add_argument("--layer")
             adapter.add_argument("--id-field")
             adapter.add_argument("--name-field")
+    osm = commands.add_parser("osm", help="Extract a local OSM PBF into separate ODbL candidates")
+    osm.add_argument("path", type=Path)
+    osm.add_argument("output", type=Path)
+    osm.add_argument("--retrieved-at", type=datetime.fromisoformat, required=True)
     args = parser.parse_args(argv)
     try:
-        if args.command in {"vector", "gpx"}:
+        if args.command in {"vector", "gpx", "osm"}:
             if args.path.resolve() == args.output.resolve():
                 raise ValueError("Input and candidate output must be different files")
+            if args.command == "osm":
+                if args.retrieved_at.utcoffset() is None:
+                    raise ValueError("--retrieved-at must include a timezone")
+                features = read_osm(args.path, args.retrieved_at)
+                print(json.dumps({"features": write_candidates(args.output, features)}))
+                return 0
             source = source_arguments(args)
             if args.command == "vector":
                 features = read_vector(
