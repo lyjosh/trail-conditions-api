@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from trail_conditions.catalog.models import ElevationProfile, Peak, TrailRoute
 from trail_conditions.catalog.schemas import Position, Source
 from trail_conditions.ingest.schemas import ImportDataset, PeakInput, RouteInput
-from trail_conditions.models import Trail
+from trail_conditions.models import Trail, geographic_point
 
 
 @dataclass
@@ -33,9 +33,15 @@ def require_same_source(current: TrailRoute | Peak, incoming: Source) -> None:
 def store_route(session: Session, incoming: RouteInput) -> bool:
     slug = incoming.trail_slug
     # Lock the parent to serialize writes to the route and its derived profile.
-    parent = session.scalar(select(Trail.slug).where(Trail.slug == slug).with_for_update())
+    parent = session.scalar(select(Trail).where(Trail.slug == slug).with_for_update())
     if parent is None:
         raise ValueError(f"Route has no canonical trail: {slug}")
+
+    longitude, latitude = incoming.coordinates[0]
+    if not session.scalar(select(func.ST_DWithin(
+        geographic_point(longitude, latitude), geographic_point(parent.longitude, parent.latitude), 250,
+    ))):
+        raise ValueError(f"Route starts too far from the canonical trailhead: {slug}")
 
     geometry = line_element(incoming.coordinates)
     route = session.get(TrailRoute, slug)

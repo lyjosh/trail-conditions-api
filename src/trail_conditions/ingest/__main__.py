@@ -7,15 +7,17 @@ import json
 from pathlib import Path
 import sys
 
+from pydantic import TypeAdapter
 from sqlalchemy.exc import SQLAlchemyError
 
-from trail_conditions.catalog.schemas import Source
+from trail_conditions.catalog.schemas import Position, Source
 from trail_conditions.database import DatabaseConfigurationError, get_session_factory
+from trail_conditions.ingest.assembly import assemble_route, candidate_segments
 from trail_conditions.ingest.candidates import write_candidates
 from trail_conditions.ingest.gis import read_gpx, read_vector
 from trail_conditions.ingest.importer import import_dataset
 from trail_conditions.ingest.osm import read_osm
-from trail_conditions.ingest.schemas import ImportDataset
+from trail_conditions.ingest.schemas import ImportDataset, RouteInput
 
 
 def add_source_arguments(parser: ArgumentParser) -> None:
@@ -49,8 +51,33 @@ def main(argv: list[str] | None = None) -> int:
     osm.add_argument("path", type=Path)
     osm.add_argument("output", type=Path)
     osm.add_argument("--retrieved-at", type=datetime.fromisoformat, required=True)
+    assemble = commands.add_parser("assemble", help="Assemble selected candidate lines for one reviewed route")
+    assemble.add_argument("path", type=Path)
+    assemble.add_argument("output", type=Path)
+    assemble.add_argument("--trail-slug", required=True)
+    assemble.add_argument("--start", nargs=2, metavar=("LONGITUDE", "LATITUDE"), type=float, required=True)
+    assemble.add_argument("--route-type", choices=["loop", "out_and_back", "point_to_point"], required=True)
+    assemble.add_argument("--difficulty", choices=["easy", "moderate", "hard"])
+    assemble.add_argument("--member", action="append", required=True)
+    assemble.add_argument("--join-tolerance-m", type=float, default=3)
+    add_source_arguments(assemble)
     args = parser.parse_args(argv)
     try:
+        if args.command == "assemble":
+            if args.path.resolve() == args.output.resolve():
+                raise ValueError("Input and assembled output must be different files")
+            source = source_arguments(args)
+            segments = candidate_segments(args.path, args.member, source.source, source.license)
+            start = TypeAdapter(Position).validate_python(args.start)
+            result = assemble_route(segments, start, args.route_type, args.join_tolerance_m)
+            route = RouteInput(
+                trail_slug=args.trail_slug, coordinates=result.coordinates, route_type=args.route_type,
+                difficulty=args.difficulty, provenance=source,
+            )
+            args.output.write_text(ImportDataset(routes=[route]).model_dump_json(indent=2) + "\n", encoding="utf-8")
+            print(json.dumps({"distance_m": round(result.distance_m, 1),
+                              "largest_join_m": round(result.largest_join_m, 2)}))
+            return 0
         if args.command in {"vector", "gpx", "osm"}:
             if args.path.resolve() == args.output.resolve():
                 raise ValueError("Input and candidate output must be different files")

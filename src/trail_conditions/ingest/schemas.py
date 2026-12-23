@@ -25,6 +25,21 @@ class RouteInput(BaseModel):
         return coordinates
 
 
+    @model_validator(mode="after")
+    def verify_route_shape(self) -> "RouteInput":
+        path = self.coordinates
+        if self.route_type == "point_to_point":
+            if path[0] == path[-1]:
+                raise ValueError("A point-to-point route needs distinct start and finish points")
+        elif path[0] != path[-1]:
+            raise ValueError("A loop or out-and-back must return to its start")
+        if self.route_type == "loop" and len(set(path)) < 3:
+            raise ValueError("A loop requires at least three distinct vertices")
+        if self.route_type == "out_and_back" and (len(path) % 2 == 0 or path != path[::-1]):
+            raise ValueError("An out-and-back must include the outbound line in reverse")
+        return self
+
+
 class PeakInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
