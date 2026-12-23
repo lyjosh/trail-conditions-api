@@ -13,3 +13,15 @@ Revision 0003 adds three tables. Upgrading preserves starter trail rows and thei
 | users | UUID primary key, normalized unique email, password hash, optional display name, imperial or metric units, creation time and nullable email verification time. |
 | user_sessions | Token digest primary key, cascading user foreign key, creation and expiry timestamps with expiry after creation. Indexed by user and expiry. |
 | account_tokens | Token digest primary key, cascading user foreign key, verification or reset purpose, creation and expiry timestamps with expiry after creation. Unique user and purpose pair. Indexed by expiry. |
+
+## Spatial catalog
+
+Revision 0004 retains the original trailhead latitude and longitude and adds a GiST index over their WGS 84 point expression for viewport queries. The existing geography expression index continues to serve radius queries.
+
+| Table | Geometry and ownership |
+| --- | --- |
+| trail_routes | One WGS 84 LineString per canonical trail slug. Records route type, optional difficulty, measured length and provenance. |
+| peaks | WGS 84 point for a named summit or viewpoint. Records optional elevation and source metadata. |
+| trail_elevation_profiles | Ordered distance and elevation samples plus calculated statistics and source metadata. References a route and cascades on deletion. |
+
+Route and peak geometry use GiST indexes. Each record stores its source name, stable ID, URL, license and retrieval timestamp. Raw or unreviewed segments stay outside the live catalog.

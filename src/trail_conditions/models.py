@@ -32,14 +32,28 @@ class Trail(Base):
     source_url: Mapped[str] = mapped_column(String(500))
 
 
+def trailhead_point(
+    longitude: float | SQLColumnExpression[float],
+    latitude: float | SQLColumnExpression[float],
+) -> Function[Any]:
+    return func.ST_SetSRID(func.ST_MakePoint(longitude, latitude), literal_column("4326"))
+
+
 def geographic_point(
     longitude: float | SQLColumnExpression[float],
     latitude: float | SQLColumnExpression[float],
 ) -> Function[Any]:
-    return func.geography(func.ST_SetSRID(func.ST_MakePoint(longitude, latitude), literal_column("4326")))
+    return func.geography(trailhead_point(longitude, latitude))
 
 
 trails_table = Trail.__table__
+trails_table.append_constraint(
+    Index(
+        "ix_trails_trailhead_geometry",
+        trailhead_point(trails_table.c.longitude, trails_table.c.latitude),
+        postgresql_using="gist",
+    ).ddl_if(dialect="postgresql")
+)
 trails_table.append_constraint(
     Index(
         "ix_trails_trailhead_geography",

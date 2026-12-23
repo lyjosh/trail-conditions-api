@@ -2,10 +2,12 @@
 
 from alembic import context
 
-from trail_conditions.accounts import models as account_models
+from trail_conditions.accounts import models as account_models  # noqa: F401
+from trail_conditions.catalog import models as catalog_models
 from trail_conditions.config import get_settings
 from trail_conditions.database import build_engine
-target_metadata = account_models.Base.metadata
+
+target_metadata = catalog_models.Base.metadata
 
 
 def include_name(name: str | None, type_: str, parent_names: dict[str, str | None]) -> bool:
