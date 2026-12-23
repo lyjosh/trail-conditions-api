@@ -11,7 +11,7 @@ COPY alembic.ini ./
 COPY migrations ./migrations
 
 FROM base AS test
-RUN python -m pip install --no-cache-dir '.[dev]'
+RUN python -m pip install --no-cache-dir '.[dev,geo]'
 COPY tests ./tests
 USER 10001:10001
 CMD ["python", "-m", "pytest", "-q"]

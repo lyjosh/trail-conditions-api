@@ -2,7 +2,7 @@
 
 ## Last completed session
 
-Session 1, backend foundation and authentication, is recorded in [SESSION_01.md](sessions/SESSION_01.md). The session concluded with `4dc61ab58f15ef55d3e7d3367a5bfb2739232b9d` (`test(auth): validate authentication and complete session handoff`) on `codex/hiking-companion-session-1`. The web repository was a placeholder at handoff.
+Session 2, the spatial trail database and geospatial services, is recorded in [SESSION_02.md](sessions/SESSION_02.md). Work is on `codex/hiking-companion-session-2` in `trail-conditions-api`. The penultimate commit is `9e41bdb8f213786992bfdb8be4dd16d2332deb3e`. Read the final handoff commit with `git log -1 --format="%H %s"` at the Session 2 tip. The sibling `trail-conditions-web` repository is on `main` and contains a license.
 
 ## Start the API
 
@@ -40,14 +40,23 @@ Open [interactive API docs](http://127.0.0.1:8000/docs). For native startup with
 
 ## State and verification
 
-- Alembic head is `0003`, following the catalog revisions `0001` and `0002`. Verified a clean upgrade and a disposable database round trip through `0002` and `0003`. Alembic found no schema drift and reseeding inserted zero duplicates.
-- PostgreSQL/PostGIS run on Python 3.13.9 reported 134 passed and one skipped for live Redis. The native HTTP smoke test passed readiness, catalog and OpenAPI. Email capture and both redemption workflows passed against local Mailpit and PostGIS. The standalone Compose CLI validated the configuration. Container startup was blocked by the missing Docker engine. No hosted CI was triggered.
-- Guests retain the existing public API. New protected routes can depend on `CurrentUser` from `trail_conditions.accounts.dependencies`. It enforces a valid server-side session and applies CSRF checks to writes. Apply owner checks in the feature query.
-- Keep credentialed requests on the same site or behind a shared origin to work with SameSite=Lax. Send `X-CSRF-Protection: 1` on writes and preserve the strict origin list. Account links put tokens in a URL fragment. Session 3 must read and clear the fragment and submit the token in JSON.
-- Email delivery is best effort in the API worker and has a 60-second per-purpose resend cooldown. Durable email retries, scheduled expired-credential cleanup, and hosted SMTP verification are outstanding.
+- Alembic head is `0004`. Chain `0001` through `0003` retains original trail geography and accounts. Clean install, downgrade to `0003`, re-upgrade, and both Alembic drift checks passed. The earlier upgrade from populated `0003` preserved the starter records.
+- Final local verification reported 158 passed and one live Redis skip with PostGIS. Without integration URLs, 150 passed and nine skipped. Native HTTP readiness, catalog, viewport, route and profile smoke tests passed. The wheel build and Compose configuration passed. Docker engine and live Redis remain unavailable on this workstation.
+- The fresh seed creates four hikes, three routes, eight summit points and three elevation profiles. It leaves preexisting trails, routes and peaks in place. Install `.[dev,geo]` to run adapter tests. The API runtime and default seed do not require the optional geospatial toolchain.
 
-## Session 2 objectives
+## Frontend contracts
 
-Apply revision `0003` before creating the next geospatial revision. Keep `trails.slug` stable and preserve the existing WGS 84 trailhead coordinates and geography index. The seed contains Hurricane Hill, Rattlesnake Ledge and Skyline Trail Loop. It has source links and route statistics. It has no route lines, peak records or elevation profiles.
+| Feature | Contract |
+| --- | --- |
+| Explore search | `/trails/search` and `/peaks/search` return `items, total, limit, offset`. Filters, sorting and response fields are documented in the [API reference](API_REFERENCE.md#catalog-search). Render nullable difficulty or summit elevation as unavailable. |
+| Viewport | `/trails/map` returns WGS 84 GeoJSON Points in longitude–latitude order. Use feature IDs or `properties.kind` and `slug` for selection. Each group is capped and the payload marks truncation. |
+| Selected trail | `/trails/{slug}` retains published statistics. `/trails/{slug}/route` returns GeoJSON LineString and measured distance in meters. `/trails/{slug}/elevation-profile` includes distance and elevation samples in meters plus derived statistics and provenance. Use initial and terminal coordinates from the stored itinerary. |
+| Missing assets | Hurricane Hill, Rattlesnake Ledge and Nisqually Vista have route and profile data. Skyline Trail Loop still has a trailhead and published statistics. A known trail without route or profile responds with an asset-specific 404. |
+| Attribution | Credit Washington RCO and land managers for bundled route overlays. Display USGS GNIS and 3DEP attribution for their data. Keep basemap and DEM attribution visible. Route overlays serve informational planning and are not turn-by-turn navigation. [Source details](DATA_SOURCES.md#bundled-washington-spatial-supplement) |
+| Conditions and access | Existing trail responses expose provider timestamps, explicit failures, confidence and published road reports. Same-day recommendation responses apply to the current Pacific date. |
+| Login | Keep web and API on the same site and use the same local hostname, for example `http://127.0.0.1:5173` and `http://127.0.0.1:8000`. Send credentials and `X-CSRF-Protection: 1` on account writes. Use `GET /auth/me` for session state. `CurrentUser` remains available for protected backend routes. |
+| Verification and recovery | Email links use fragments on `/verify-email` and `/reset-password`. Read and clear the fragment, then submit the token in JSON. Verification requires the recipient's session. Use the Mailpit profile for local tests. Production SMTP, durable delivery retries and scheduled credential cleanup remain outstanding. |
 
-Add PostGIS SRID 4326 route, trailhead and peak representations, spatial indexes, and elevation sample and provenance fields. Then implement explicit dry-run and idempotent imports, supported GIS/GPX/OSM adapters, route validation and DEM sampling. Keep OSM attribution and licensing separate where required. Use real, permitted datasets and record unavailable data. Finish with text and viewport searches, GeoJSON routes, elevation profiles, integration tests and the Session 2 handoff.
+## Session 3 objectives
+
+Initialize the React and TypeScript frontend in the web repository. Add responsive navigation and account pages, a typed credentialed API client, TanStack Query and protected routes. Build exploration around MapLibre with an environment-configured basemap and compatible raster DEM, real 2D/3D terrain switching, viewport features, marker clustering and synchronized trail selection. Display actual routes and sourced elevation profiles on trail detail pages. Use missing-data states for Skyline and other unavailable assets. Add the authenticated Add to Trip entry point, leaving persistent trip creation to Session 4. Complete builds, responsive checks, frontend tests and the Session 3 handoff.

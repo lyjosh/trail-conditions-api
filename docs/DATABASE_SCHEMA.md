@@ -2,7 +2,7 @@
 
 ## Existing catalog
 
-Revision 0001 added `trails` keyed by slug, with bounded WGS 84 trailhead coordinates, positive route distance, nonnegative gain, nullable absolute elevations, and a source URL. Revision 0002 enabled PostGIS and added the GiST index on the trailhead geography expression. The catalog has three starter trails and awaits verified route geometry, peaks and elevation samples.
+Revision 0001 added `trails` keyed by slug, with bounded WGS 84 trailhead coordinates, positive route distance, nonnegative gain, nullable absolute elevations, and a source URL. Revision 0002 enabled PostGIS and added the GiST index on the trailhead geography expression. The original seed contains three starter hikes. The spatial supplement in revision 0004 extends that seed.
 
 ## Accounts
 

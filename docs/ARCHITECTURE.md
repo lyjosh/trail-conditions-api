@@ -8,7 +8,7 @@ The [repository guide](REPOSITORY_GUIDE.md) maps the shipped modules to their en
 
 FastAPI composes catalog, weather, conditions, planning, and operational routers. Reuse the request-scoped SQLAlchemy session, typed settings, Alembic chain, provider clients, Redis integration, centralized errors, and request-ID logging. Preserve routes and payloads on the public API.
 
-The catalog uses the trail slug as its primary key. It has a PostGIS GiST expression index over WGS 84 trailheads and three sourced starter hikes. It has no route lines, peak records, difficulty or route type, or elevation sample storage. The geographic route and source data model belongs to Session 2.
+The catalog uses the trail slug as its primary key. It has GiST expressions for trailhead radius and viewport searches, sourced route geometry and named summit points in WGS 84, and derived elevation profiles. New route and peak APIs keep provenance attached to geographic records. Source adapters stage candidates for explicit review before publication.
 
 The weather layer combines NWS observations and forecasts, USGS elevation with catalog fallback, and USDA snowpack for mapped trails. Conditions infer risk and expose evidence freshness, incomplete inputs, and confidence. Access reports preserve agency text for supported NPS vehicle approaches. Planning responses use the current Pacific date. User-selected trip dates will live in a separate planning module and cannot inherit same-day estimates as future predictions.
 

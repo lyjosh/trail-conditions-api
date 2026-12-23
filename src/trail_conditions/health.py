@@ -21,7 +21,11 @@ def database_ready() -> bool:
         with get_session_factory()() as session:
             return bool(session.scalar(text(
                 "SELECT to_regclass('trails') IS NOT NULL "
-                "AND to_regclass('ix_trails_trailhead_geography') IS NOT NULL"
+                "AND to_regclass('ix_trails_trailhead_geography') IS NOT NULL "
+                "AND to_regclass('ix_trails_trailhead_geometry') IS NOT NULL "
+                "AND to_regclass('trail_routes') IS NOT NULL "
+                "AND to_regclass('peaks') IS NOT NULL "
+                "AND to_regclass('trail_elevation_profiles') IS NOT NULL"
             )))
     except (SQLAlchemyError, DatabaseConfigurationError):
         return False

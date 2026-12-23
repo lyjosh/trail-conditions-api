@@ -6,12 +6,17 @@ from uuid import uuid4
 import pytest
 from pydantic import ValidationError
 from sqlalchemy import create_engine, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
-from trail_conditions.catalog.models import Peak, TrailRoute
+from trail_conditions.catalog.models import ElevationProfile, Peak, TrailRoute
 from trail_conditions.ingest import __main__ as cli
-from trail_conditions.ingest.schemas import ImportDataset
+from trail_conditions.ingest.importer import import_dataset
+from trail_conditions.ingest.schemas import ImportDataset, ProfileInput, RouteInput
+from trail_conditions.models import Trail
+from trail_conditions.schemas import TrailRead
+from trail_conditions.seed import load_trails
 
 
 @pytest.fixture
@@ -51,8 +56,6 @@ def test_cli_dry_run_and_reimport(
     tmp_path: Path, source: dict[str, str], postgis: Engine,
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
 ) -> None:
-    from trail_conditions.models import Trail
-    from trail_conditions.seed import load_trails
 
     slug = f"test-{source['source_id']}"
     trail = load_trails()[0].model_dump(mode="json") | {"slug": slug}
@@ -90,3 +93,40 @@ def test_cli_dry_run_and_reimport(
                 row = db.get(model, slug)
                 if row is not None:
                     db.delete(row)
+
+
+def test_profile_reset_and_source_ownership_are_atomic(postgis: Engine, source: dict[str, str]) -> None:
+    slug = f"test-{source['source_id']}"
+    trail = TrailRead.model_validate(load_trails()[0].model_dump() | {"slug": slug})
+    route = RouteInput.model_validate({
+        "trail_slug": slug, "coordinates": [[-123.5178, 47.9766], [-123.515, 47.977]],
+        "route_type": "point_to_point", "provenance": source,
+    })
+    with Session(postgis) as db:
+        import_dataset(db, ImportDataset(trails=[trail], routes=[route]))
+        length = db.get_one(TrailRoute, slug).distance_m
+        profile = ProfileInput.model_validate({
+            "trail_slug": slug, "spacing_m": 30, "method": "fixture",
+            "samples": [{"distance_m": 0, "elevation_m": 500}, {"distance_m": length, "elevation_m": 550}],
+            "provenance": source,
+        })
+        bundle = ImportDataset(routes=[route], profiles=[profile])
+        assert import_dataset(db, bundle).profiles_changed == 1
+        assert import_dataset(db, bundle).profiles_changed == 0
+        assert db.get_one(ElevationProfile, slug).gain_m == 50
+
+        alternate = RouteInput.model_validate(route.model_dump() | {
+            "coordinates": [[-123.5178, 47.9766], [-123.514, 47.978]],
+        })
+        import_dataset(db, ImportDataset(routes=[alternate]))
+        assert db.get(ElevationProfile, slug) is None
+        assert db.get_one(TrailRoute, slug).distance_m > length
+
+        other_slug = f"{slug}-extra"
+        other = TrailRead.model_validate(trail.model_dump() | {"slug": other_slug})
+        duplicate = RouteInput.model_validate(alternate.model_dump() | {"trail_slug": other_slug})
+        with pytest.raises(IntegrityError):
+            with db.begin_nested():
+                import_dataset(db, ImportDataset(trails=[other], routes=[duplicate]))
+        assert db.get(Trail, other_slug) is None
+        assert db.get_one(TrailRoute, slug).source_id == source["source_id"]

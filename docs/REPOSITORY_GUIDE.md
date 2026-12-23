@@ -8,7 +8,9 @@ The modules below are relative to [`src/trail_conditions`](../src/trail_conditio
 | --- | --- |
 | `main.py`, `api.py`, `config.py` | The FastAPI app factory, public router composition, provider and Redis lifespan, and typed `TRAIL_` environment settings. |
 | `database.py`, `models.py`, `schemas.py`, `trails.py` | The SQLAlchemy engine and request sessions, trail table and geography expression, response models, and catalog and nearby queries. |
-| `seed.py`, `data/washington_trails.json` | The sourced starter records and insertion of missing slugs. Update sample records alongside their [provenance](DATA_SOURCES.md). |
+| `catalog/` | PostGIS route, point and profile models, public text search, viewport markers and route and profile endpoints. |
+| `ingest/` | Local vector, GPX, OSM and DEM adapters, route assembly, validation and transactional imports. |
+| `seed.py`, `data/washington_trails.json`, `data/washington_spatial_starter.json` | Starter records and insertion of missing trails, routes, peaks and profiles. Update the [source documentation](DATA_SOURCES.md) when changing these records. |
 | `weather_routes.py`, `weather.py`, `http_client.py` | Weather and forecast endpoints, provider orchestration, shared timeouts and retries, and explicit upstream errors. |
 | `nws.py`, `elevation.py`, `snowpack.py`, `temperature.py`, `precipitation.py` | Provider parsing, normalized weather and snowpack, trailhead elevation, lapse-rate estimates, and measured precipitation coverage. |
 | `conditions_routes.py`, `conditions.py`, `condition_rules.py`, `condition_quality.py` | Conditions endpoint, trailhead and high-point evaluation, hazard thresholds, freshness, and confidence. See [condition estimates](../README.md#how-conditions-are-estimated). |
@@ -32,11 +34,11 @@ Trail endpoints load a typed catalog record before waiting on upstream data. Wea
 
 ## Verification
 
-Install the developer dependencies with `python -m pip install -e '.[dev]'` and run `python -m pytest` from the repository root. The [test directory](../tests) groups coverage by feature. Shared fixtures in `tests/conftest.py` build an in-memory SQLite catalog and HTTPX ASGI client. Provider tests inject HTTP responses, and most Redis tests use a fake Redis instance.
+Install the developer and geospatial test dependencies with `python -m pip install -e '.[dev,geo]'` and run `python -m pytest` from the repository root. The [test directory](../tests) groups coverage by feature. Shared fixtures in `tests/conftest.py` build an in-memory SQLite catalog and HTTPX ASGI client. Provider tests inject HTTP responses, and most Redis tests use a fake Redis instance.
 
 | Integration setting | Setup and coverage |
 | --- | --- |
-| `TRAIL_TEST_POSTGIS_URL` | Point at a disposable PostgreSQL/PostGIS test database with `alembic upgrade head` applied. The nearby test builds and queries a temporary indexed catalog. The account integration test creates a unique user, races two reset requests, verifies session revocation, and deletes the user in cleanup. |
+| `TRAIL_TEST_POSTGIS_URL` | Point at a disposable PostgreSQL/PostGIS test database with `alembic upgrade head` applied. The discovery tests build temporary indexed catalogs and exercise search, GeoJSON viewport, nearby, route and profile requests. Import tests check rollback, idempotence and duplicate constraints. The account integration test creates a unique user, races two reset requests, verifies session revocation, and deletes the user in cleanup. |
 | `TRAIL_TEST_REDIS_URL` | Point at a test Redis instance. The live cache and rate-limit test uses unique keys with expiration. |
 
 With either integration variable unset, the corresponding tests skip. `docker compose run --build --rm test` supplies both URLs and starts the dependencies. Run `python -m alembic check` with `TRAIL_DATABASE_URL` pointing at the migrated database when checking schema drift.

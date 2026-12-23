@@ -45,7 +45,7 @@ python -m trail_conditions.seed
 python -m uvicorn trail_conditions.main:app --reload --no-access-log
 ```
 
-The seed command can be rerun safely. It inserts only slugs missing from the database.
+The seed command can be rerun safely. It inserts missing values from the curated starter catalog, preserving existing trail, route and peak records.
 
 ## Endpoints
 
@@ -76,6 +76,10 @@ curl http://127.0.0.1:8000/trails/hurricane-hill/accessibility
 curl 'http://127.0.0.1:8000/trails?max_distance_km=7&sort_by=distance'
 curl 'http://127.0.0.1:8000/trails/nearby?latitude=47.4347&longitude=-121.7687&radius_km=25'
 ```
+
+## Spatial catalog and hiking routes
+
+Use `GET /trails/search` and `GET /peaks/search` for filtered discovery. Use `GET /trails/map` for trailheads and summits in a viewport, and request `/trails/{slug}/route` or `/trails/{slug}/elevation-profile` for selected hikes. The bundled seed has four hikes, three sourced route overlays and profiles, and eight summit points. The [API reference](docs/API_REFERENCE.md#catalog-search) documents endpoint parameters and formats. The [source documentation](docs/DATA_SOURCES.md) explains licensing, attribution, coverage and local ingestion commands.
 
 ## Weather, elevation, and snowpack sources
 
@@ -131,7 +135,7 @@ python -m pytest
 
 Run the test suite with the Compose-managed PostGIS and Redis instances using `docker compose run --build --rm test`. The test service is activated explicitly and the API runtime image excludes its test dependencies.
 
-Most endpoint tests use an in-memory database and mock HTTP providers. Set `TRAIL_TEST_POSTGIS_URL` to a migrated test database for spatial discovery and concurrent password reset tests. Set `TRAIL_TEST_REDIS_URL` for live cache and rate-limit tests. See the [verification guide](docs/REPOSITORY_GUIDE.md#verification) for setup, cleanup behavior, and CI triggers. Run `python -m alembic check` to check the migrated schema against the SQLAlchemy models.
+Install the optional geospatial packages with `python -m pip install -e '.[dev,geo]'` to exercise every local adapter test. Most endpoint tests use an in-memory database and mock HTTP providers. Set `TRAIL_TEST_POSTGIS_URL` to a migrated test database for spatial discovery and concurrent password reset tests. Set `TRAIL_TEST_REDIS_URL` for live cache and rate-limit tests. See the [verification guide](docs/REPOSITORY_GUIDE.md#verification) for setup, cleanup behavior, and CI triggers. Run `python -m alembic check` to check the migrated schema against the SQLAlchemy models.
 
 ## Hiking companion accounts
 
