@@ -14,6 +14,7 @@ from trail_conditions.catalog.schemas import Position, Source
 from trail_conditions.database import DatabaseConfigurationError, get_session_factory
 from trail_conditions.ingest.assembly import assemble_route, candidate_segments
 from trail_conditions.ingest.candidates import write_candidates
+from trail_conditions.ingest.dem import build_profile
 from trail_conditions.ingest.gis import read_gpx, read_vector
 from trail_conditions.ingest.importer import import_dataset
 from trail_conditions.ingest.osm import read_osm
@@ -61,8 +62,27 @@ def main(argv: list[str] | None = None) -> int:
     assemble.add_argument("--member", action="append", required=True)
     assemble.add_argument("--join-tolerance-m", type=float, default=3)
     add_source_arguments(assemble)
+    profile = commands.add_parser("profile", help="Sample one reviewed route against a local DEM")
+    profile.add_argument("path", type=Path)
+    profile.add_argument("output", type=Path)
+    profile.add_argument("--trail-slug", required=True)
+    profile.add_argument("--dem", type=Path, required=True)
+    profile.add_argument("--spacing-m", type=float, default=30)
+    add_source_arguments(profile)
     args = parser.parse_args(argv)
     try:
+        if args.command == "profile":
+            if args.path.resolve() == args.output.resolve():
+                raise ValueError("Input and profile output must be different files")
+            dataset = ImportDataset.model_validate_json(args.path.read_bytes())
+            route = next((row for row in dataset.routes if row.trail_slug == args.trail_slug), None)
+            if route is None:
+                raise ValueError("Selected trail has no reviewed route in the input")
+            derived = build_profile(route, args.dem, args.spacing_m, source_arguments(args))
+            dataset.profiles = [row for row in dataset.profiles if row.trail_slug != route.trail_slug] + [derived]
+            args.output.write_text(dataset.model_dump_json(indent=2) + "\n", encoding="utf-8")
+            print(json.dumps({"samples": len(derived.samples), **derived.statistics()}))
+            return 0
         if args.command == "assemble":
             if args.path.resolve() == args.output.resolve():
                 raise ValueError("Input and assembled output must be different files")

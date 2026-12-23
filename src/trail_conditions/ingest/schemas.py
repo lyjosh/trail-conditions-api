@@ -1,5 +1,6 @@
 """Canonical on-disk format for reviewed geographic imports."""
 
+from itertools import pairwise
 from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
@@ -51,11 +52,48 @@ class PeakInput(BaseModel):
     provenance: Source
 
 
+class ElevationSample(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    distance_m: Annotated[float, Field(ge=0, allow_inf_nan=False)]
+    elevation_m: Annotated[float, Field(ge=-1000, le=9000, allow_inf_nan=False)]
+
+
+class ProfileInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    trail_slug: Slug
+    samples: Annotated[list[ElevationSample], Field(min_length=2, max_length=5001)]
+    spacing_m: Annotated[float, Field(ge=5, le=1000)]
+    method: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+    provenance: Source
+
+    @field_validator("samples")
+    @classmethod
+    def ordered_distances(cls, samples: list[ElevationSample]) -> list[ElevationSample]:
+        if samples[0].distance_m != 0 or any(
+            first.distance_m >= second.distance_m for first, second in pairwise(samples)
+        ):
+            raise ValueError("Profile distances must start at zero and increase")
+        return samples
+
+    def statistics(self) -> dict[str, float]:
+        levels = [sample.elevation_m for sample in self.samples]
+        changes = [end - start for start, end in pairwise(levels)]
+        return {
+            "gain_m": round(sum(value for value in changes if value > 0), 2),
+            "loss_m": round(-sum(value for value in changes if value < 0), 2),
+            "min_elevation_m": min(levels),
+            "max_elevation_m": max(levels),
+        }
+
+
 class ImportDataset(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     trails: list[TrailRead] = Field(default_factory=list, max_length=10000)
     routes: list[RouteInput] = Field(default_factory=list, max_length=10000)
+    profiles: list[ProfileInput] = Field(default_factory=list, max_length=10000)
     peaks: list[PeakInput] = Field(default_factory=list, max_length=10000)
 
     @model_validator(mode="after")
@@ -63,6 +101,7 @@ class ImportDataset(BaseModel):
         keys = (
             ("trail slugs", [trail.slug for trail in self.trails]),
             ("route slugs", [route.trail_slug for route in self.routes]),
+            ("profile slugs", [profile.trail_slug for profile in self.profiles]),
             ("peak slugs", [peak.slug for peak in self.peaks]),
             ("route source IDs", [(r.provenance.source, r.provenance.source_id) for r in self.routes]),
             ("peak source IDs", [(p.provenance.source, p.provenance.source_id) for p in self.peaks]),
@@ -70,4 +109,7 @@ class ImportDataset(BaseModel):
         for name, values in keys:
             if len(values) != len(set(values)):
                 raise ValueError(f"Duplicate {name} in import")
+        if {profile.trail_slug for profile in self.profiles} - {route.trail_slug for route in self.routes}:
+            raise ValueError("A profile requires its reviewed route in the same import")
+
         return self

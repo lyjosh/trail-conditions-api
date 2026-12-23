@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from trail_conditions.catalog.models import ElevationProfile, Peak, TrailRoute
 from trail_conditions.catalog.schemas import Position, Source
-from trail_conditions.ingest.schemas import ImportDataset, PeakInput, RouteInput
+from trail_conditions.ingest.schemas import ImportDataset, PeakInput, ProfileInput, RouteInput
 from trail_conditions.models import Trail, geographic_point
 
 
@@ -18,6 +18,7 @@ class ImportResult:
     trails_added: int = 0
     routes_changed: int = 0
     peaks_changed: int = 0
+    profiles_changed: int = 0
 
 
 def line_element(coordinates: list[Position]) -> WKTElement:
@@ -92,6 +93,28 @@ def store_peak(session: Session, incoming: PeakInput) -> bool:
     return False
 
 
+def store_profile(session: Session, incoming: ProfileInput) -> bool:
+    slug = incoming.trail_slug
+    route = session.get_one(TrailRoute, slug)
+    if abs(incoming.samples[-1].distance_m - route.distance_m) > 1:
+        raise ValueError(f"Elevation profile length differs from the reviewed route: {slug}")
+    fields = incoming.provenance.model_dump()
+    fields.update(
+        source_url=str(incoming.provenance.source_url),
+        samples=[sample.model_dump() for sample in incoming.samples],
+        spacing_m=incoming.spacing_m, method=incoming.method, **incoming.statistics(),
+    )
+    current = session.get(ElevationProfile, slug)
+    if current is None:
+        session.add(ElevationProfile(trail_slug=slug, **fields))
+    elif all(getattr(current, key) == value for key, value in fields.items()):
+        return False
+    else:
+        for key, value in fields.items():
+            setattr(current, key, value)
+    return True
+
+
 def import_dataset(session: Session, dataset: ImportDataset) -> ImportResult:
     result = ImportResult()
     for trail in sorted(dataset.trails, key=lambda row: row.slug):
@@ -102,6 +125,9 @@ def import_dataset(session: Session, dataset: ImportDataset) -> ImportResult:
         result.trails_added += inserted is not None
     for route in sorted(dataset.routes, key=lambda row: row.trail_slug):
         result.routes_changed += store_route(session, route)
+    session.flush()
+    for profile in dataset.profiles:
+        result.profiles_changed += store_profile(session, profile)
     for peak in sorted(dataset.peaks, key=lambda row: row.slug):
         result.peaks_changed += store_peak(session, peak)
     session.flush()
