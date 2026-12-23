@@ -2,7 +2,7 @@
 
 ## Last completed session
 
-Session 1, backend foundation and authentication, is recorded in [SESSION_01.md](sessions/SESSION_01.md). The final planned commit is `test(auth): validate authentication and complete session handoff` on `codex/hiking-companion-session-1`. Read its hash with `git log -1 --format="%H %s"` on that branch. The preceding commit is `172f1e78d33a5d950da6b7492e7430649529ca1a`. The web repository is still a placeholder.
+Session 1, backend foundation and authentication, is recorded in [SESSION_01.md](sessions/SESSION_01.md). The session concluded with `4dc61ab58f15ef55d3e7d3367a5bfb2739232b9d` (`test(auth): validate authentication and complete session handoff`) on `codex/hiking-companion-session-1`. The web repository was a placeholder at handoff.
 
 ## Start the API
 

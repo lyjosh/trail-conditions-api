@@ -85,3 +85,7 @@ Entries list completed tasks in order. Remaining work is the unlisted portion of
 ## Hiking companion · Session 1
 
 The separate hiking companion roadmap begins after the Trail Conditions API release. The [Session 1 report](docs/sessions/SESSION_01.md) records its ten tasks, commit history, verification and blockers. See the [current handoff](docs/HANDOFF.md) before beginning Session 2.
+
+## Documentation audit
+
+Added a [repository guide](docs/REPOSITORY_GUIDE.md) and reconciled the README, architecture, API reference, deployment guide, and session handoff with the tracked implementation. Verified relative documentation links and ran pytest (132 passed, 3 skipped because live PostGIS and Redis test URLs were unset). Git whitespace checks passed.

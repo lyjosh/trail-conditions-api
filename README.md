@@ -2,6 +2,8 @@
 
 A FastAPI service for Washington hiking trails. It serves a spatial trail catalog, weather observations and forecasts, estimated trail conditions, and same-day trip planning.
 
+See the [repository guide](docs/REPOSITORY_GUIDE.md) for file ownership, request flow, and test setup. See the [API reference](docs/API_REFERENCE.md) for endpoint contracts and [deployment](docs/DEPLOYMENT.md) for configuration and startup checks.
+
 ## Start with Docker Compose
 
 1. Copy `.env.example` to `.env` and set `TRAIL_COMPOSE_DB_PASSWORD` to a generated URL-safe password. A 24-byte hexadecimal password works with the database URL. On systems with OpenSSL, generate one with `openssl rand -hex 24`.
@@ -129,7 +131,7 @@ python -m pytest
 
 Run the test suite with the Compose-managed PostGIS and Redis instances using `docker compose run --build --rm test`. The test service is activated explicitly and the API runtime image excludes its test dependencies.
 
-Most endpoint tests use an in-memory database and mock HTTP providers. Set `TRAIL_TEST_POSTGIS_URL` for the nearby integration test against a migrated database. It uses a temporary table seeded from the bundled catalog. Set `TRAIL_TEST_REDIS_URL` for the Redis integration test. It uses unique keys that expire automatically. GitHub Actions runs both integration tests and a Compose smoke test. Run `python -m alembic check` to check the migrated schema against the SQLAlchemy models.
+Most endpoint tests use an in-memory database and mock HTTP providers. Set `TRAIL_TEST_POSTGIS_URL` to a migrated test database for spatial discovery and concurrent password reset tests. Set `TRAIL_TEST_REDIS_URL` for live cache and rate-limit tests. See the [verification guide](docs/REPOSITORY_GUIDE.md#verification) for setup, cleanup behavior, and CI triggers. Run `python -m alembic check` to check the migrated schema against the SQLAlchemy models.
 
 ## Hiking companion accounts
 

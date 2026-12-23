@@ -1,6 +1,6 @@
 # API reference
 
-The running API publishes JSON Schema at `/openapi.json` and interactive docs at `/docs`. The baseline schema at commit `5eda83f` exposes these successful response types.
+The running API publishes its OpenAPI document at `/openapi.json` and interactive docs at `/docs`. The public trail and operations routes are listed below.
 
 | GET path | Response and contract |
 | --- | --- |
@@ -35,4 +35,4 @@ Pass cookies with account requests and use `X-CSRF-Protection: 1` on every accou
 
 New passwords accept 15–128 characters. Email identifiers are validated, normalized and case-insensitive. Active sessions can access account settings before verification. Invalid or expired links return 400. Invalid bodies return 422 with a generic message. CSRF failures return 403. Throttled writes return 429 with Retry-After. Account writes return 503 during configured Redis failure. Email requests also return 503 when delivery is disabled.
 
-The verification and reset links point to `/verify-email#token=…` and `/reset-password#token=…` at the configured web origin. Before the frontend exists, take the token from the local Mailpit message and use the matching confirmation endpoint. Clear the fragment before subsequent frontend navigation and exclude account payloads and tokens from analytics. [Mailpit Docker documentation](https://mailpit.axllent.org/docs/install/docker/)
+The verification and reset links point to `/verify-email#token=…` and `/reset-password#token=…` at the configured web origin. For local backend testing, take the token from Mailpit and submit it in the JSON body of the corresponding confirmation request. Include a cookie from a login to the receiving account when confirming verification. Clear the fragment before subsequent frontend navigation and exclude account payloads and tokens from analytics. [Mailpit Docker documentation](https://mailpit.axllent.org/docs/install/docker/)

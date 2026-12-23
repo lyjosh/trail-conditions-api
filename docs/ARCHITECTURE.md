@@ -2,6 +2,8 @@
 
 The backend repository owns the FastAPI modular monolith, database migrations, and project handoff. The sibling web repository owns the React application beginning in Session 3. PostgreSQL is the system of record. Redis holds ephemeral cache and rate-limit state. Avoid paid infrastructure during development.
 
+The [repository guide](REPOSITORY_GUIDE.md) maps the shipped modules to their entry points and tests.
+
 ## Existing foundation
 
 FastAPI composes catalog, weather, conditions, planning, and operational routers. Reuse the request-scoped SQLAlchemy session, typed settings, Alembic chain, provider clients, Redis integration, centralized errors, and request-ID logging. Preserve routes and payloads on the public API.
