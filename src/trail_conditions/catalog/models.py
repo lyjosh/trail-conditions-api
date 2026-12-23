@@ -3,7 +3,7 @@
 from datetime import datetime
 
 from geoalchemy2 import Geometry, WKBElement
-from sqlalchemy import JSON, CheckConstraint, DateTime, ForeignKey, Index, String, Text, UniqueConstraint
+from sqlalchemy import JSON, CheckConstraint, DateTime, ForeignKey, Index, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from trail_conditions.models import Base
@@ -36,7 +36,7 @@ class TrailRoute(Provenance, Base):
 
     trail_slug: Mapped[str] = mapped_column(ForeignKey("trails.slug", ondelete="CASCADE"), primary_key=True)
     geometry: Mapped[WKBElement] = mapped_column(
-        Geometry("LINESTRING", srid=4326, spatial_index=False).with_variant(Text(), "sqlite")
+        Geometry("LINESTRING", srid=4326, spatial_index=False)
     )
     route_type: Mapped[str] = mapped_column(String(16))
     difficulty: Mapped[str | None] = mapped_column(String(8))
@@ -60,7 +60,7 @@ class Peak(Provenance, Base):
     kind: Mapped[str] = mapped_column(String(12))
     elevation_m: Mapped[float | None]
     geometry: Mapped[WKBElement] = mapped_column(
-        Geometry("POINT", srid=4326, spatial_index=False).with_variant(Text(), "sqlite")
+        Geometry("POINT", srid=4326, spatial_index=False)
     )
 
 

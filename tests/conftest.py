@@ -7,6 +7,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from trail_conditions.accounts.models import AccountToken, User, UserSession
 from trail_conditions.database import get_session
 from trail_conditions.main import create_app
 from trail_conditions.models import Base, Trail
@@ -23,7 +24,9 @@ def catalog_app() -> Iterator[FastAPI]:
     engine = create_engine(
         "sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False}
     )
-    Base.metadata.create_all(engine)
+    Base.metadata.create_all(engine, tables=[
+        Trail.__table__, User.__table__, UserSession.__table__, AccountToken.__table__,
+    ])
     factory = sessionmaker(bind=engine)
     with factory.begin() as session:
         session.add_all(Trail(**trail.model_dump(mode="json")) for trail in load_trails())

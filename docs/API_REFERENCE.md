@@ -36,3 +36,11 @@ Pass cookies with account requests and use `X-CSRF-Protection: 1` on every accou
 New passwords accept 15–128 characters. Email identifiers are validated, normalized and case-insensitive. Active sessions can access account settings before verification. Invalid or expired links return 400. Invalid bodies return 422 with a generic message. CSRF failures return 403. Throttled writes return 429 with Retry-After. Account writes return 503 during configured Redis failure. Email requests also return 503 when delivery is disabled.
 
 The verification and reset links point to `/verify-email#token=…` and `/reset-password#token=…` at the configured web origin. For local backend testing, take the token from Mailpit and submit it in the JSON body of the corresponding confirmation request. Include a cookie from a login to the receiving account when confirming verification. Clear the fragment before subsequent frontend navigation and exclude account payloads and tokens from analytics. [Mailpit Docker documentation](https://mailpit.axllent.org/docs/install/docker/)
+
+## Catalog search
+
+`GET /trails/search` and `GET /peaks/search` accept case-insensitive literal partial-name `q` and return `{items, total, limit, offset}`. Pages default to 20 items, with a maximum of 100 and offset at most 10,000. Sort order is `asc` or `desc`, with slug as the stable tiebreaker. Empty searches return an empty items list.
+
+Trail filters include exact case-insensitive `region`, `min_distance_km`, `max_distance_km`, `min_elevation_gain_m`, `max_elevation_gain_m`, `difficulty` and `route_type`. Sort by `name`, `distance`, `elevation_gain` or `slug`. Trail items extend TrailRead with `has_route`, `has_elevation_profile`, and nullable `route_type` and `difficulty`. Route types are `loop`, `out_and_back` and `point_to_point`. Difficulty is `easy`, `moderate` or `hard` where supported. Unknown values do not match explicit filters.
+
+Peak search accepts `kind=peak` or `kind=viewpoint` and sorts by `name`, `elevation` or `slug`. Missing elevations sort last. Items expose slug, name, kind, longitude, latitude, nullable elevation in meters, and provenance. Both search routes share the existing per-client catalog rate limit.

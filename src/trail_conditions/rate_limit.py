@@ -1,4 +1,4 @@
-"""Apply a distributed per-client request limit to the trail API."""
+"""Apply a distributed per-client request limit to the public catalog and trail API."""
 
 from hashlib import sha256
 from math import ceil
@@ -39,7 +39,8 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         limiter: RateLimiter | None = getattr(request.app.state, "rate_limiter", None)
         path = request.url.path
-        if limiter is None or (path != "/trails" and not path.startswith("/trails/")):
+        catalog_path = path == "/trails" or path.startswith(("/trails/", "/peaks/"))
+        if limiter is None or not catalog_path:
             return await call_next(request)
 
         client = request.client.host if request.client is not None else "unknown"
