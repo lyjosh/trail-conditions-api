@@ -5,7 +5,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
-from trail_conditions.catalog.schemas import Difficulty, PeakKind, Position, RouteType, Slug, Source
+from trail_conditions.catalog.schemas import Difficulty, ElevationSample, PeakKind, Position, RouteType, Slug, Source
 from trail_conditions.schemas import TrailRead
 
 
@@ -50,13 +50,6 @@ class PeakInput(BaseModel):
     coordinates: Position
     elevation_m: Annotated[float | None, Field(allow_inf_nan=False)] = None
     provenance: Source
-
-
-class ElevationSample(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    distance_m: Annotated[float, Field(ge=0, allow_inf_nan=False)]
-    elevation_m: Annotated[float, Field(ge=-1000, le=9000, allow_inf_nan=False)]
 
 
 class ProfileInput(BaseModel):

@@ -21,3 +21,10 @@ class Source(BaseModel):
     source_url: Annotated[HttpUrl, Field(max_length=500)]
     license: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
     retrieved_at: AwareDatetime
+
+
+class ElevationSample(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    distance_m: Annotated[float, Field(ge=0, allow_inf_nan=False)]
+    elevation_m: Annotated[float, Field(ge=-1000, le=9000, allow_inf_nan=False)]

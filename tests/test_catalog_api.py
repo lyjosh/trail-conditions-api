@@ -90,3 +90,59 @@ async def test_search_rejects_invalid_filters(catalog_client: AsyncClient) -> No
         ("/peaks/search", {"limit": 1000}),
     ]:
         assert (await catalog_client.get(path, params=params)).status_code == 422
+
+
+async def test_viewport_includes_peaks_and_known_route_less_trailhead(spatial_client: AsyncClient) -> None:
+    query = {"west": -121.79, "south": 46.77, "east": -121.72, "north": 46.87}
+    response = await spatial_client.get("/trails/map", params=query)
+    assert response.status_code == 200, response.text
+    assert response.headers["Content-Type"] == "application/geo+json"
+    collection = response.json()
+    assert collection["type"] == "FeatureCollection"
+    features = {item["id"]: item for item in collection["features"]}
+    assert features["trailhead:skyline-trail-loop"]["properties"]["has_route"] is False
+    assert features["trailhead:nisqually-vista"]["properties"]["has_route"] is True
+    assert features["peak:mount-rainier"]["geometry"]["coordinates"] == [-121.7604408, 46.8528267]
+    assert "trailhead:hurricane-hill" not in features
+    assert not collection["truncated"]
+
+    limited = (await spatial_client.get("/trails/map", params=query | {"limit": 1})).json()
+    assert limited["truncated"] and len(limited["features"]) == 2
+    empty = await spatial_client.get("/trails/map", params={"west": 0, "south": 0, "east": 1, "north": 1})
+    assert empty.json() == {"type": "FeatureCollection", "features": [], "truncated": False}
+
+
+async def test_routes_and_profiles_are_real_and_missing_values_are_explicit(spatial_client: AsyncClient) -> None:
+    path = "/trails/hurricane-hill"
+    route_response = await spatial_client.get(path + "/route")
+    assert route_response.status_code == 200, route_response.text
+    assert route_response.headers["Content-Type"] == "application/geo+json"
+    route = route_response.json()
+    assert route["type"] == "Feature"
+    assert route["properties"]["route_type"] == "out_and_back"
+    assert route["properties"]["provenance"]["source"] == "Washington RCO Trails Database"
+    line = route["geometry"]["coordinates"]
+    assert route["geometry"]["type"] == "LineString"
+    assert len(line) > 100 and line[0] == line[-1]
+    assert line[0] == pytest.approx((-123.517815513, 47.976548135))
+
+    result = await spatial_client.get(path + "/elevation-profile")
+    assert result.status_code == 200, result.text
+    profile = result.json()
+    assert profile["provenance"]["source"] == "USGS 3DEP"
+    assert profile["distance_m"] == pytest.approx(route["properties"]["distance_m"], abs=1)
+    assert profile["samples"][0]["distance_m"] == 0
+    assert profile["samples"][-1]["distance_m"] == profile["distance_m"]
+    assert profile["min_elevation_m"] < profile["max_elevation_m"]
+    for suffix, detail in (("route", "Route geometry unavailable"), ("elevation-profile", "Elevation profile unavailable")):
+        response = await spatial_client.get(f"/trails/skyline-trail-loop/{suffix}")
+        assert response.status_code == 404 and response.json()["detail"] == detail
+        response = await spatial_client.get(f"/trails/unlisted-trail/{suffix}")
+        assert response.status_code == 404 and response.json()["detail"] == "Trail not found"
+
+
+async def test_viewport_keys_validate_order_bounds_and_limits(catalog_client: AsyncClient) -> None:
+    extent = {"west": -124, "south": 46, "east": -121, "north": 47}
+    for invalid in ({"east": -125}, {"south": 47}, {"west": -181}, {"limit": 301}):
+        response = await catalog_client.get("/trails/map", params=extent | invalid)
+        assert response.status_code == 422

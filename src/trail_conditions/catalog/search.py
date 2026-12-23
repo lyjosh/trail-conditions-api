@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, defer
 
 from trail_conditions.catalog.models import ElevationProfile, Peak, TrailRoute
 from trail_conditions.catalog.schemas import Difficulty, Latitude, Longitude, PeakKind, RouteType, Slug, Source
@@ -128,7 +128,7 @@ def search_peaks(session: CatalogSession, query: Annotated[PeakSearchQuery, Quer
     column = {"name": func.lower(Peak.name), "elevation": Peak.elevation_m, "slug": Peak.slug}[query.sort_by]
     order = column.asc() if query.sort_order == "asc" else column.desc()
     statement = (
-        select(Peak, func.ST_X(Peak.geometry), func.ST_Y(Peak.geometry)).where(*filters)
+        select(Peak, func.ST_X(Peak.geometry), func.ST_Y(Peak.geometry)).options(defer(Peak.geometry)).where(*filters)
         .order_by(order.nulls_last(), Peak.slug).offset(query.offset).limit(query.limit)
     )
     return Page[PeakRead](
