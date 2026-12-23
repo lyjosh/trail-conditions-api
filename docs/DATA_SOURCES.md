@@ -1,6 +1,6 @@
 # Data sources
 
-The bundled catalog contains Hurricane Hill, Rattlesnake Ledge and Skyline Trail Loop. See the [starter catalog sources](../README.md#starter-catalog-sources) and [catalog input](../src/trail_conditions/data/washington_trails.json) for provenance. Route lines, peak locations, and elevation profiles await Session 2. Verify licenses and record attribution before importing additional data.
+The bundled catalog contains Hurricane Hill, Rattlesnake Ledge and Skyline Trail Loop. See the [starter catalog sources](../README.md#starter-catalog-sources) and [catalog input](../src/trail_conditions/data/washington_trails.json) for provenance. The starter spatial supplement adds reviewed route lines, sampled profiles and named summits. Verify licenses and record attribution before importing additional data.
 
 The [existing provider documentation](../README.md#weather-elevation-and-snowpack-sources) describes NWS, USGS 3DEP and USDA NRCS. NPS road status applies to mapped vehicle approaches. Provider outages and unsupported areas remain explicit in the data model.
 
@@ -19,3 +19,16 @@ Review source points and segment IDs before assembling a hike. The `assemble` co
 ## Elevation profiles
 
 Use `profile reviewed.json sampled.json --trail-slug <slug> --dem <local-raster> --spacing-m 30` with the DEM source arguments. Supply a georeferenced, single-band DEM with meter units, such as a USGS 3DEP GeoTIFF. The sampler includes both endpoints, interpolates positions along the route on the WGS 84 ellipsoid and samples the nearest raster cell. A three-sample median smooths interior elevations. Gain and loss sum positive and negative changes in the smoothed elevation series. Minimum and maximum use the same series. The profile records the sample spacing, method and DEM provenance. Missing coverage and NoData reject the profile so gaps cannot read as flat ground. Different DEM editions and spacing can change the reported gain. [USGS 3DEP product guide](https://www.usgs.gov/3d-elevation-program/about-3dep-products-services)
+
+## Bundled Washington spatial supplement
+
+The [starter spatial file](../src/trail_conditions/data/washington_spatial_starter.json) stores three curated route overlays, three 3DEP profiles, and eight GNIS summit points. RCO publishes the centerlines as WA OCIO Category 1 Public Information for informational use. Credit Washington State RCO and the contributing land managers. Treat the lines as planning overlays. For route-finding, use current land-manager maps and advisories. Source URLs, IDs, retrieval time and license or access terms accompany each record. The National Map provides the GNIS points and 3DEP elevations. Summit elevations are null because this GNIS export omits them. [RCO source and use terms](https://www.arcgis.com/home/item.html?id=a8e9bf1b77644e9bbff6996a27030f5a) · [USGS GNIS downloads](https://www.usgs.gov/us-board-on-geographic-names/download-gnis-data)
+
+| Trail | Source members and limitations |
+| --- | --- |
+| Hurricane Hill | RCO features 59724, 59723, 59717, 59718 and 59719 form the outbound route. Original geometry runs to the mapped high point. Mapped round-trip length is 5.27 km. |
+| Rattlesnake Ledge | RCO features 49947, 49858, 49864, 49863 and 49860 form the path from the recreation area to the ledge spur. Largest endpoint snap was 9.60 m. Mapped round-trip length is 7.06 km. |
+| Nisqually Vista Trail | RCO feature 44563 has a loop and an access stem. The itinerary includes that same stem in both directions. Mapped length is 1.69 km. NPS supplies the published 1.2 mi, 200 ft gain and easy designation. |
+| Skyline Trail Loop | Trailhead and published stats retained. Adjacent candidate centerlines had a gap of about 30 m. The catalog leaves route and profile unavailable pending a connected source. |
+
+The RCO identifiers above are object IDs from the December 23, 2026 extract. Original published route distances and gain remain available alongside sampled and mapped estimates. [Skyline trail guide](https://www.nps.gov/mora/planyourvisit/skyline-trail.htm) · [Rattlesnake Lake trail descriptions](https://www.seattle.gov/utilities/protecting-our-environment/our-water-sources/cedar-river-watershed/recreation-areas-and-trails) · [Nisqually Vista hike](https://www.nps.gov/thingstodo/hike-nisqually-vista-trail.htm)
