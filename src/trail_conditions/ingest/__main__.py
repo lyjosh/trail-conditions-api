@@ -8,9 +8,22 @@ import sys
 
 from sqlalchemy.exc import SQLAlchemyError
 
+from trail_conditions.catalog.schemas import Source
 from trail_conditions.database import DatabaseConfigurationError, get_session_factory
+from trail_conditions.ingest.candidates import write_candidates
+from trail_conditions.ingest.gis import read_gpx, read_vector
 from trail_conditions.ingest.importer import import_dataset
 from trail_conditions.ingest.schemas import ImportDataset
+
+
+def add_source_arguments(parser: ArgumentParser) -> None:
+    for option in ("source", "source-id", "source-url", "license", "retrieved-at"):
+        parser.add_argument(f"--{option}", required=True)
+
+
+def source_arguments(args: object) -> Source:
+    values = vars(args)
+    return Source.model_validate({key: values[key] for key in Source.model_fields})
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -19,8 +32,32 @@ def main(argv: list[str] | None = None) -> int:
     load = commands.add_parser("import", help="Import a reviewed catalog JSON file")
     load.add_argument("path", type=Path)
     load.add_argument("--dry-run", action="store_true", help="Validate database changes and roll them back")
+    for kind in ("vector", "gpx"):
+        adapter = commands.add_parser(kind, help=f"Extract {kind} candidates for review")
+        adapter.add_argument("path", type=Path)
+        adapter.add_argument("output", type=Path)
+        add_source_arguments(adapter)
+        if kind == "vector":
+            adapter.add_argument("--adapter", choices=["generic", "usgs", "usfs"], default="generic")
+            adapter.add_argument("--crs")
+            adapter.add_argument("--layer")
+            adapter.add_argument("--id-field")
+            adapter.add_argument("--name-field")
     args = parser.parse_args(argv)
     try:
+        if args.command in {"vector", "gpx"}:
+            if args.path.resolve() == args.output.resolve():
+                raise ValueError("Input and candidate output must be different files")
+            source = source_arguments(args)
+            if args.command == "vector":
+                features = read_vector(
+                    args.path, source, adapter=args.adapter, crs=args.crs, layer=args.layer,
+                    id_field=args.id_field, name_field=args.name_field,
+                )
+            else:
+                features = read_gpx(args.path, source)
+            print(json.dumps({"features": write_candidates(args.output, features)}))
+            return 0
         dataset = ImportDataset.model_validate_json(args.path.read_bytes())
         with get_session_factory()() as session:
             result = import_dataset(session, dataset)
@@ -32,6 +69,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     except (OSError, ValueError, DatabaseConfigurationError) as error:
         print(f"Import failed: {error}", file=sys.stderr)
+    except ImportError:
+        print("Install the project with the geo extra to use geospatial adapters", file=sys.stderr)
     except SQLAlchemyError:
         print("Import failed: database unavailable or a catalog constraint was violated", file=sys.stderr)
     return 1

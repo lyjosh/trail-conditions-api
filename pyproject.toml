@@ -26,6 +26,11 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+geo = [
+    "defusedxml>=0.7,<1",
+    "geopandas>=1,<2",
+    "shapely>=2,<3",
+]
 dev = [
     "fakeredis[lua]>=2.30,<3",
     "pytest>=8.3,<10",
