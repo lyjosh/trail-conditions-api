@@ -3,6 +3,7 @@
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from secrets import token_urlsafe
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -14,6 +15,7 @@ from trail_conditions.accounts.models import User, UserSession
 from trail_conditions.accounts.sessions import cookie_name, token_digest
 from trail_conditions.config import get_settings
 from trail_conditions.database import get_session
+from trail_conditions.http_client import UpstreamError
 from trail_conditions.main import create_app
 from trail_conditions.models import Base, Trail
 from trail_conditions.seed import load_trails
@@ -23,7 +25,17 @@ pytestmark = pytest.mark.anyio
 
 
 @pytest.fixture
-async def trip_clients() -> AsyncIterator[tuple[AsyncClient, AsyncClient, AsyncClient]]:
+def unavailable_providers() -> tuple[Mock, Mock]:
+    weather = Mock(weather=AsyncMock(side_effect=UpstreamError("weather unavailable")),
+                   forecast=AsyncMock(side_effect=UpstreamError("forecast unavailable")))
+    access = Mock(report=AsyncMock(side_effect=UpstreamError("road report unavailable")))
+    return weather, access
+
+
+@pytest.fixture
+async def trip_clients(
+    unavailable_providers: tuple[Mock, Mock],
+) -> AsyncIterator[tuple[AsyncClient, AsyncClient, AsyncClient]]:
     engine = create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
 
     @event.listens_for(engine, "connect")
@@ -51,6 +63,7 @@ async def trip_clients() -> AsyncIterator[tuple[AsyncClient, AsyncClient, AsyncC
             yield db
 
     app = create_app()
+    app.state.weather_service, app.state.access_service = unavailable_providers
     app.dependency_overrides[get_session] = test_session
     transport = ASGITransport(app=app)
     options = {"transport": transport, "base_url": "http://test", "headers": {"X-CSRF-Protection": "1"}}
@@ -118,3 +131,34 @@ async def test_checklist_is_private_and_template_preserves_items(trip_clients) -
     assert saved["label"] == label and saved["quantity"] == 2 and saved["category"] == "personal"
     assert (await owner.delete(item)).status_code == 204
     assert (await owner.get(path)).json()["packed"] == 0
+
+
+async def test_trip_conditions_keeps_daylight_during_provider_outage(
+    trip_clients: tuple[AsyncClient, AsyncClient, AsyncClient],
+    unavailable_providers: tuple[Mock, Mock],
+) -> None:
+    guest, owner, stranger = trip_clients
+    weather, access = unavailable_providers
+    trip = await owner.post("/trips", json={
+        "trail_slug": "hurricane-hill", "planned_on": "2099-06-10", "notes": "Private meetup",
+    })
+    path = f"/trips/{trip.json()['id']}/conditions"
+    assert (await guest.get(path)).status_code == 401
+    assert (await stranger.get(path)).status_code == 404
+    weather.weather.assert_not_called()
+    weather.forecast.assert_not_called()
+    access.report.assert_not_called()
+
+    response = await owner.get(path)
+    assert response.status_code == 200, response.text
+    assert response.headers["Cache-Control"] == "no-store"
+    result = response.json()
+    assert result["current"] is result["access"] is result["forecast"] is None
+    assert result["same_day_advice"] is None
+    assert result["plan"]["planned_on"] == "2099-06-10"
+    assert result["plan"]["daylight"]["local_date"] == "2099-06-10"
+    assert result["plan"]["forecast_status"] == "unavailable"
+    assert "Private meetup" not in response.text
+    weather.weather.assert_awaited_once()
+    weather.forecast.assert_awaited_once()
+    access.report.assert_awaited_once()

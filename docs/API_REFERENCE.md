@@ -52,3 +52,27 @@ Peak search accepts `kind=peak` or `kind=viewpoint` and sorts by `name`, `elevat
 - `GET /trails/{slug}/elevation-profile` returns `trail_slug`, increasing `samples` of `{distance_m, elevation_m}`, `distance_m`, `gain_m`, `loss_m`, `min_elevation_m`, `max_elevation_m`, `spacing_m`, `method`, and `provenance`. These are DEM-derived estimates.
 
 Map and route endpoints use `application/geo+json` with WGS 84 longitude before latitude. The profile uses JSON. Show the trailhead when route or profile assets are unavailable. A known trail without an asset returns 404 with `Route geometry unavailable` or `Elevation profile unavailable`. Unknown trail slugs return 404 with `Trail not found`. Canonical catalog statistics and geometry-derived statistics can differ. [GeoJSON standard](https://www.rfc-editor.org/rfc/rfc7946)
+
+## Private trips and equipment
+
+Trip requests require the session cookie, and writes use the account CSRF header and origin policy. Responses use `Cache-Control: no-store`. Other users' trip and item IDs receive 404. Unauthenticated requests receive 401. Invalid inputs receive 422.
+
+| Method and path | Request and outcome |
+| --- | --- |
+| POST /trips | Requires a canonical `trail_slug`. Accepts optional `planned_on`, `start_time`, `pace_kmh`, `notes` and `completed`. Returns 201 with the saved trip. |
+| GET /trips | Returns an array of the owner's trip summaries with their trail and status. Supports `limit` from 1 to 100 and nonnegative `offset`. The optional `status` filter accepts upcoming, undated, past, or completed. Defaults to 50 trips. |
+| GET /trips/{trip_id} | Returns the full saved trip, including notes. |
+| PATCH /trips/{trip_id} | Applies the supplied plan fields and returns the updated trip. Set `completed` to true or false to complete or reopen it. |
+| DELETE /trips/{trip_id} | Returns 204 and removes the trip and its checklist. |
+| GET /trips/{trip_id}/checklist | Returns `items`, `total` and `packed`. Counts refer to checklist rows. |
+| POST /trips/{trip_id}/checklist | Returns 201. Requires a label and category. Quantity defaults to 1 and packed defaults to false. |
+| PATCH /trips/{trip_id}/checklist/{item_id} | Updates supplied item fields. |
+| DELETE /trips/{trip_id}/checklist/{item_id} | Removes an item and returns 204. |
+| POST /trips/{trip_id}/checklist/essentials | Adds missing template labels and returns the checklist. Existing quantities and packed states are retained. |
+| GET /trips/{trip_id}/conditions | Returns date-scoped planning and forecast data alongside the current weather snapshot, estimates and vehicle access report. |
+
+A planned date is a Pacific calendar date in YYYY-MM-DD format. Start time is local to that date and requires a date. Ambiguous or nonexistent times at daylight-saving changes are rejected. Pace is 1–8 km/h with a 4 km/h default. Notes accept up to 5,000 characters. Clear a start time or planned date with JSON null. Clearing the date also clears a saved start time. Status describes upcoming, undated, past or completed plans.
+
+Checklist categories are `essentials`, `clothing`, `footwear`, `food_water`, `navigation`, `emergency`, `weather` and `personal`. Labels accept up to 120 characters and quantities range from 1 to 999. Sending a write that would exceed 200 items returns 409. `TRAIL_TRIP_ESSENTIALS` can override the template with a JSON list of label, category and quantity objects. Template matching is case-insensitive.
+
+The planning response exposes estimated moving time, astronomical daylight and a buffered window keyed to the trip date. Hourly periods are scoped to the selected Pacific date when present. Forecast status distinguishes unavailable, out of range, stale and unconfirmed data. Date-specific clothing, equipment and a conditions-informed start estimate appear only for the current Pacific date. Provider failures can leave one or more sections empty while the rest of the plan remains usable. Warning objects contain a stable code, severity and evidence type. Use the current official road report and provider timestamps for interpretation and distinguish estimates from official reports.

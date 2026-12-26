@@ -25,7 +25,9 @@ def database_ready() -> bool:
                 "AND to_regclass('ix_trails_trailhead_geometry') IS NOT NULL "
                 "AND to_regclass('trail_routes') IS NOT NULL "
                 "AND to_regclass('peaks') IS NOT NULL "
-                "AND to_regclass('trail_elevation_profiles') IS NOT NULL"
+                "AND to_regclass('trail_elevation_profiles') IS NOT NULL "
+                "AND to_regclass('trips') IS NOT NULL "
+                "AND to_regclass('trip_checklist_items') IS NOT NULL"
             )))
     except (SQLAlchemyError, DatabaseConfigurationError):
         return False

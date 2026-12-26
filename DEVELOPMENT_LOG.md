@@ -93,3 +93,7 @@ Added a [repository guide](docs/REPOSITORY_GUIDE.md) and reconciled the README, 
 ## Hiking companion · Session 2
 
 Added the PostGIS catalog revision, explicit GIS and OSM ingestion, reviewed route assembly, DEM-based profiles and the public search and map contract. Native PostgreSQL/PostGIS validation passed 158 tests with one live Redis skip. The [session report](docs/sessions/SESSION_02.md) records the ten tasks, source decisions and blockers. See the [current handoff](docs/HANDOFF.md) for the Session 3 frontend contract.
+
+## Hiking companion · Session 4 · December 26, 2026
+
+Added private trip and equipment storage at Alembic `0005`, owner-scoped endpoints, and a conditions-aware planner spanning both repositories. Verified 165 API tests with native PostgreSQL/PostGIS and one live Redis skip, 10 frontend unit tests and 13 Chromium tests. Migration, readiness, Compose configuration and the web build passed. See the [session report](docs/sessions/SESSION_04.md) for commits and test details and the [handoff](docs/HANDOFF.md) for Session 5.
