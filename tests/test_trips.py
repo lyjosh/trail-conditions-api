@@ -97,3 +97,24 @@ async def test_trip_rejects_bad_values_and_csrf(trip_clients) -> None:
     assert (await owner.post("/trips", headers={"X-CSRF-Protection": ""}, json={
         "trail_slug": "hurricane-hill",
     })).status_code == 403
+
+
+async def test_checklist_is_private_and_template_preserves_items(trip_clients) -> None:
+    _, owner, stranger = trip_clients
+    trip = (await owner.post("/trips", json={"trail_slug": "hurricane-hill"})).json()
+    path = f"/trips/{trip['id']}/checklist"
+    assert (await stranger.get(path)).status_code == 404
+    assert (await stranger.post(path + "/essentials")).status_code == 404
+    label = "Offline map and compass"
+    added = (await owner.post(path, json={"label": label, "category": "personal", "quantity": 2})).json()
+    item = f"{path}/{added['id']}"
+    assert (await stranger.patch(item, json={"packed": True})).status_code == 404
+    assert (await owner.patch(item, json={"packed": True})).status_code == 200
+    first = (await owner.post(path + "/essentials")).json()
+    second = (await owner.post(path + "/essentials")).json()
+    assert first == second
+    assert first["packed"] == 1
+    saved = next(row for row in first["items"] if row["id"] == added["id"])
+    assert saved["label"] == label and saved["quantity"] == 2 and saved["category"] == "personal"
+    assert (await owner.delete(item)).status_code == 204
+    assert (await owner.get(path)).json()["packed"] == 0

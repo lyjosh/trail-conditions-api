@@ -9,6 +9,7 @@ from trail_conditions.conditions_routes import router as conditions_router
 from trail_conditions.health import router as health_router
 from trail_conditions.planning_routes import router as planning_router
 from trail_conditions.trails import router as trails_router
+from trail_conditions.trips.checklist import router as checklist_router
 from trail_conditions.trips.routes import router as trips_router
 from trail_conditions.weather_routes import router as weather_router
 
@@ -22,3 +23,4 @@ router.include_router(planning_router)
 router.include_router(health_router)
 router.include_router(accounts_router)
 router.include_router(trips_router)
+router.include_router(checklist_router)

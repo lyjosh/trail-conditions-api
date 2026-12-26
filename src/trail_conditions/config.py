@@ -8,6 +8,9 @@ from pydantic import EmailStr, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+from trail_conditions.trips.templates import TemplateItem, default_essentials
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="TRAIL_", env_file=".env", env_file_encoding="utf-8", extra="ignore", hide_input_in_errors=True
@@ -30,6 +33,7 @@ class Settings(BaseSettings):
     auth_smtp_password: SecretStr | None = None
     auth_reset_ttl_seconds: int = Field(default=1800, ge=60, le=86400)
     auth_verify_ttl_seconds: int = Field(default=86400, ge=60, le=604800)
+    trip_essentials: list[TemplateItem] = Field(default_factory=default_essentials, max_length=30)
     database_url: SecretStr | None = None
     redis_url: SecretStr | None = None
     weather_cache_ttl_seconds: int = Field(default=120, ge=1, le=600)
