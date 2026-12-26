@@ -25,3 +25,7 @@ Revision 0004 retains the original trailhead latitude and longitude and adds a G
 | trail_elevation_profiles | Ordered distance and elevation samples plus calculated statistics and source metadata. References a route and cascades on deletion. |
 
 Route and peak geometry use GiST indexes. Each record stores its source name, stable ID, URL, license and retrieval timestamp. Raw or unreviewed segments stay outside the live catalog.
+
+## Trip planning
+
+Revision 0005 adds private trips and their checklist items. Each trip references an account and a canonical trail slug. Removing an account cascades to its trips and equipment. A trail referenced by a saved trip is protected from deletion. Plans store an optional Pacific calendar date and wall-clock time, walking pace, notes, and a UTC completion timestamp. A start time requires a planned date. Checklist items carry an equipment category, quantity, and packed state.

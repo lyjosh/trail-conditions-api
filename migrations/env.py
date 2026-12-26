@@ -7,6 +7,8 @@ from trail_conditions.catalog import models as catalog_models
 from trail_conditions.config import get_settings
 from trail_conditions.database import build_engine
 
+from trail_conditions.trips import models as trip_models  # noqa: F401
+
 target_metadata = catalog_models.Base.metadata
 
 
