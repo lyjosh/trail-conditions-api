@@ -2,7 +2,7 @@
 
 from asyncio import gather
 from collections.abc import Awaitable
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, time
 from typing import Annotated
 from uuid import UUID
 
@@ -19,6 +19,7 @@ from trail_conditions.planning_routes import get_access_service
 from trail_conditions.recommendations import Recommendation, WindowStatus, build_recommendation
 from trail_conditions.schemas import TrailRead
 from trail_conditions.snowpack import SnowpackReading
+from trail_conditions.trips.planning import TripPlan, build_trip_plan
 from trail_conditions.trips.routes import PrivateTripRoute, owned_trip
 from trail_conditions.weather import PACIFIC, Component, TrailForecast, WeatherService
 from trail_conditions.weather_routes import get_weather_service
@@ -49,6 +50,7 @@ class TripConditions(BaseModel):
     forecast: TrailForecast | None
     access: TrailheadAccess | None
     same_day_advice: SameDayAdvice | None
+    plan: TripPlan
 
 
 async def provider_result[T](task: Awaitable[T]) -> T | None:
@@ -60,7 +62,7 @@ async def provider_result[T](task: Awaitable[T]) -> T | None:
 
 async def collect_conditions(
     trail: TrailRead, day: date | None, pace: float, now: datetime,
-    weather: WeatherService, access: AccessService,
+    weather: WeatherService, access: AccessService, *, start: time | None = None,
 ) -> TripConditions:
     snapshot, forecast, road = await gather(
         provider_result(weather.weather(trail, now)),
@@ -79,12 +81,17 @@ async def collect_conditions(
             recommendation = build_recommendation(trail, estimate, road, now, pace)
             advice = SameDayAdvice(
                 local_date=today, window_status=recommendation.window_status,
-                start_window=recommendation.start_window, equipment=recommendation.equipment,
+                start_window=(recommendation.start_window if road.status == "reported_open"
+                              and road.source_status == "available"
+                              and estimate.overall in {"lower_concern", "elevated_concern"}
+                              and estimate.data_freshness.current_observation.status == "fresh" else None),
+                equipment=recommendation.equipment,
                 clothing=recommendation.clothing,
             )
+    plan, scoped_forecast = build_trip_plan(trail, day, start, pace, now, forecast, estimate, road)
     return TripConditions(
-        checked_at=now, current=current, estimate=estimate, forecast=forecast,
-        access=road, same_day_advice=advice,
+        checked_at=now, current=current, estimate=estimate, forecast=scoped_forecast,
+        access=road, same_day_advice=advice, plan=plan,
     )
 
 
@@ -95,6 +102,7 @@ async def get_trip_conditions(
     access: Annotated[AccessService, Depends(get_access_service)],
 ) -> TripConditions:
     trip, trail = owned_trip(db, user.id, trip_id)
-    day, pace, trail_data = trip.planned_on, trip.pace_kmh, TrailRead.model_validate(trail)
+    day, start, pace = trip.planned_on, trip.start_time, trip.pace_kmh
+    trail_data = TrailRead.model_validate(trail)
     db.rollback()
-    return await collect_conditions(trail_data, day, pace, datetime.now(UTC), weather, access)
+    return await collect_conditions(trail_data, day, pace, datetime.now(UTC), weather, access, start=start)

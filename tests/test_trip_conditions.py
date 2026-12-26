@@ -35,3 +35,44 @@ async def test_collect_conditions_reuses_snapshot_and_keeps_partial_results() ->
     weather.weather.assert_awaited_once_with(trail, now)
     weather.forecast.assert_awaited_once_with(trail)
     access.report.assert_awaited_once_with(trail.slug, now)
+
+
+@pytest.mark.anyio
+async def test_future_does_not_reuse_same_day_advice_and_marks_official_closure() -> None:
+    from datetime import time
+
+    trail = load_trails()[0]
+    now = datetime(2026, 12, 26, 18, tzinfo=UTC)
+    road = TrailheadAccess(trail_slug=trail.slug, checked_at=now, status="reported_closed",
+                           source_status="available", source_url="https://example.com", roads=[])
+    weather = Mock(weather=AsyncMock(side_effect=UpstreamError("offline")),
+                   forecast=AsyncMock(side_effect=UpstreamError("offline")))
+    result = await collect_conditions(trail, now.date() + timedelta(days=2), 4, now, weather,
+                                      Mock(report=AsyncMock(return_value=road)), start=time(23))
+    assert result.same_day_advice is None
+    assert result.plan.scope == "future"
+    assert result.plan.daylight and result.plan.daylight.local_date == now.date() + timedelta(days=2)
+    warnings = {warning.code: warning for warning in result.plan.warnings}
+    assert warnings["road_closed"].kind == "official_access"
+    assert warnings["road_closed"].severity == "critical"
+    assert warnings["start_outside_window"].kind == "daylight"
+    assert warnings["conditions_incomplete"].kind == "data_availability"
+
+
+def test_forecast_scope_and_staleness() -> None:
+    from trail_conditions.nws import ForecastPeriod
+    from trail_conditions.trips.planning import scope_forecast
+    from trail_conditions.weather import TrailForecast
+
+    now = datetime(2026, 12, 26, 18, tzinfo=UTC)
+    def period(start: datetime) -> ForecastPeriod:
+        return ForecastPeriod(starts_at=start, ends_at=start + timedelta(hours=1), temperature_c=5,
+                              precipitation_probability_pct=None, wind_speed_min_kmh=None,
+                              wind_speed_max_kmh=None, wind_direction=None, description=None)
+
+    today, tomorrow = period(now), period(now + timedelta(days=1))
+    forecast = TrailForecast(trail_slug="hurricane-hill", updated_at=now - timedelta(hours=13),
+                             periods=[today, tomorrow])
+    selected, status = scope_forecast(forecast, now.date() + timedelta(days=1), now)
+    assert selected and selected.periods == [tomorrow] and status == "stale"
+    assert scope_forecast(forecast, now.date() + timedelta(days=8), now) == (None, "out_of_range")
