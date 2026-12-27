@@ -1,3 +1,4 @@
+from datetime import UTC, datetime, tzinfo
 import pytest
 from fastapi import FastAPI
 from httpx import AsyncClient, MockTransport, Request, Response
@@ -31,7 +32,6 @@ async def test_published_road_closure_withholds_recommended_start_window(
     assert payload["start_window"] is None
     assert payload["estimated_moving_minutes"] == 99
     assert payload["clothing"] and payload["equipment"]
-from datetime import UTC, datetime, tzinfo
 
 
 

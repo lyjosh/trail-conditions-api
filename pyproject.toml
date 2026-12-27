@@ -37,6 +37,7 @@ geo = [
 dev = [
     "fakeredis[lua]>=2.30,<3",
     "pytest>=8.3,<10",
+    "ruff>=0.15,<1",
 ]
 
 [tool.setuptools.packages.find]
@@ -47,3 +48,6 @@ trail_conditions = ["data/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]

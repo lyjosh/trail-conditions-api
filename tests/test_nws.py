@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 import pytest
 from httpx import AsyncClient, MockTransport, Request, Response
 
@@ -30,7 +31,6 @@ async def test_point_reports_missing_grid_links() -> None:
         nws = NWSClient(JsonClient(client), "trail-conditions-test")
         with pytest.raises(UpstreamError, match="grid links"):
             await nws.point(47.4347, -121.7687)
-from datetime import UTC, datetime
 
 
 
