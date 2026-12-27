@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from sqlalchemy import CheckConstraint, Index, SQLColumnExpression, String, func, literal_column
+from sqlalchemy import CheckConstraint, Computed, Index, SQLColumnExpression, String, func, literal_column
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from sqlalchemy.sql.functions import Function
 
@@ -29,6 +29,14 @@ class Trail(Base):
     elevation_gain_m: Mapped[int]
     trailhead_elevation_m: Mapped[int | None]
     high_point_elevation_m: Mapped[int | None]
+    estimated_difficulty: Mapped[str] = mapped_column(
+        String(8),
+        Computed(
+            "CASE WHEN distance_km + elevation_gain_m / 100.0 < 8 THEN 'easy' "
+            "WHEN distance_km + elevation_gain_m / 100.0 < 16 THEN 'moderate' ELSE 'hard' END",
+            persisted=True,
+        ),
+    )
     source_url: Mapped[str] = mapped_column(String(500))
 
 

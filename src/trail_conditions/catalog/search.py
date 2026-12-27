@@ -50,6 +50,7 @@ class PeakSearchQuery(SearchQuery):
 
 
 class TrailSearchRead(TrailRead):
+    difficulty_estimated: bool = False
     has_route: bool
     has_elevation_profile: bool
     route_type: RouteType | None
@@ -89,7 +90,7 @@ def search_trails(session: CatalogSession, query: Annotated[TrailSearchQuery, Qu
         if upper is not None:
             filters.append(column <= upper)
     if query.difficulty is not None:
-        filters.append(TrailRoute.difficulty == query.difficulty)
+        filters.append(func.coalesce(TrailRoute.difficulty, Trail.estimated_difficulty) == query.difficulty)
     if query.route_type is not None:
         filters.append(TrailRoute.route_type == query.route_type)
     matched = (select(Trail.slug).outerjoin(TrailRoute).where(*filters)).subquery()
@@ -108,7 +109,8 @@ def search_trails(session: CatalogSession, query: Annotated[TrailSearchQuery, Qu
     return Page[TrailSearchRead](
         items=[
             TrailSearchRead(
-                **TrailRead.model_validate(trail).model_dump(), route_type=kind, difficulty=difficulty,
+                **TrailRead.model_validate(trail).model_dump(), route_type=kind,
+                difficulty=difficulty or trail.estimated_difficulty, difficulty_estimated=difficulty is None,
                 has_route=kind is not None, has_elevation_profile=has_profile,
             )
             for trail, kind, difficulty, has_profile in session.execute(statement)

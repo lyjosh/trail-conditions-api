@@ -74,6 +74,7 @@ class ViewportFeatures(BaseModel):
 
 
 class RouteProperties(BaseModel):
+    difficulty_estimated: bool = False
     trail_slug: Slug
     route_type: RouteType
     difficulty: Difficulty | None
@@ -155,7 +156,8 @@ def get_route(slug: Slug, session: CatalogSession) -> RouteFeature:
     return RouteFeature(
         id=slug, geometry=LineGeometry.model_validate_json(geometry),
         properties=RouteProperties(
-            trail_slug=slug, route_type=route.route_type, difficulty=route.difficulty,
+            trail_slug=slug, route_type=route.route_type, difficulty=route.difficulty or session.get_one(Trail, slug).estimated_difficulty,
+            difficulty_estimated=route.difficulty is None,
             distance_m=route.distance_m, provenance=Source.model_validate(route),
         ),
     )

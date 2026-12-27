@@ -79,3 +79,9 @@ The planning response exposes estimated moving time, astronomical daylight and a
 
 
 Trip conditions refreshes use an account-scoped rate limit when Redis is configured. Defaults are 12 refreshes per 60-second window. A limited refresh returns 429 and `Retry-After`. A configured Redis outage returns 503 for this endpoint in production. Provider timeouts leave the affected sections unavailable and preserve other completed provider results and the daylight estimate.
+
+## Estimated difficulty
+
+Every trail stores an automatically recalculated `estimated_difficulty` based on its full trip distance and cumulative ascent. The effort score is `distance_km + elevation_gain_m / 100`. Easy is below 8, Moderate is at least 8 and below 16, and Hard is 16 or greater. For example, 6 km with 200 m gain scores 8 and is Moderate. A 10 km hike with 600 m gain scores 16 and is Hard.
+
+Search and route responses use the published route difficulty when present and otherwise return this estimate with `difficulty_estimated=true`. The search difficulty filter uses the same effective rating, including hikes with no route geometry. This is an application effort scale based on distance and ascent. Surface, exposure, scrambling and weather require separate consideration. Revision `0006` backfills the stored generated column for existing trails, and later inserts and changes to distance or gain recalculate it automatically.
