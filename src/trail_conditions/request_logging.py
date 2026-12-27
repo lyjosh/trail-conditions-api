@@ -10,6 +10,8 @@ from fastapi import Request
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.responses import Response
 
+from trail_conditions.errors import internal_error
+
 LOGGER = logging.getLogger("trail_conditions")
 
 
@@ -38,22 +40,23 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
         started = perf_counter()
         request_id = uuid4().hex
         request.state.request_id = request_id
-        status = 500
+        failure_type = None
         try:
             response = await call_next(request)
-            response.headers["X-Request-ID"] = request_id
-            status = response.status_code
-            return response
-        finally:
-            route = request.scope.get("route")
-            LOGGER.log(
-                logging.ERROR if status >= 500 else logging.INFO,
-                "request.completed",
-                extra={"context": {
-                    "request_id": request_id,
-                    "method": request.method,
-                    "route": getattr(route, "path", None),
-                    "status": status,
-                    "duration_ms": round((perf_counter() - started) * 1000, 2),
-                }},
-            )
+        except Exception as error:
+            failure_type = type(error).__name__
+            response = await internal_error(request, error)
+        response.headers["X-Request-ID"] = request_id
+        route = request.scope.get("route")
+        status = response.status_code
+        context = {
+            "request_id": request_id,
+            "method": request.method,
+            "route": getattr(route, "path", None),
+            "status": status,
+            "duration_ms": round((perf_counter() - started) * 1000, 2),
+        }
+        if failure_type is not None:
+            context["exception_type"] = failure_type
+        LOGGER.log(logging.ERROR if status >= 500 else logging.INFO, "request.completed", extra={"context": context})
+        return response

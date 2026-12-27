@@ -1,5 +1,6 @@
 """Process liveness and dependency readiness endpoints."""
 
+import logging
 from asyncio import gather
 from typing import Literal
 
@@ -11,6 +12,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from starlette.concurrency import run_in_threadpool
 
 from trail_conditions.database import DatabaseConfigurationError, get_session_factory
+from trail_conditions.request_logging import LOGGER
 
 router = APIRouter(tags=["operations"])
 State = Literal["ok", "unavailable", "disabled"]
@@ -19,6 +21,7 @@ State = Literal["ok", "unavailable", "disabled"]
 def database_ready() -> bool:
     try:
         with get_session_factory()() as session:
+            session.execute(text("SET LOCAL statement_timeout = '2s'"))
             return bool(session.scalar(text(
                 "SELECT to_regclass('trails') IS NOT NULL "
                 "AND to_regclass('ix_trails_trailhead_geography') IS NOT NULL "
@@ -26,6 +29,9 @@ def database_ready() -> bool:
                 "AND to_regclass('trail_routes') IS NOT NULL "
                 "AND to_regclass('peaks') IS NOT NULL "
                 "AND to_regclass('trail_elevation_profiles') IS NOT NULL "
+                "AND to_regclass('users') IS NOT NULL "
+                "AND to_regclass('user_sessions') IS NOT NULL "
+                "AND to_regclass('account_tokens') IS NOT NULL "
                 "AND to_regclass('trips') IS NOT NULL "
                 "AND to_regclass('trip_checklist_items') IS NOT NULL"
             )))
@@ -53,8 +59,11 @@ async def ready(request: Request, response: Response) -> dict[str, str]:
     database, cache = await gather(run_in_threadpool(database_ready), redis_status(redis))
     if not database or cache == "unavailable":
         response.status_code = 503
-    return {
+    state = {
         "status": "ready" if response.status_code != 503 else "unavailable",
         "database": "ok" if database else "unavailable",
         "redis": cache,
     }
+    LOGGER.log(logging.WARNING if response.status_code == 503 else logging.DEBUG, "readiness.checked",
+               extra={"context": {"request_id": getattr(request.state, "request_id", None), **state}})
+    return state

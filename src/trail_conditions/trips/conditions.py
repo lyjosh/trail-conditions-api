@@ -19,6 +19,7 @@ from trail_conditions.planning import HikingWindow
 from trail_conditions.planning_routes import get_access_service
 from trail_conditions.recommendations import Recommendation, WindowStatus, build_recommendation
 from trail_conditions.rate_limit import RateLimiter
+from trail_conditions.request_logging import LOGGER
 from trail_conditions.schemas import TrailRead
 from trail_conditions.snowpack import SnowpackReading
 from trail_conditions.trips.planning import TripPlan, build_trip_plan
@@ -126,4 +127,16 @@ async def get_trip_conditions(
     trail_data = TrailRead.model_validate(trail)
     db.rollback()
     await enforce_trip_rate_limit(request, owner)
-    return await collect_conditions(trail_data, day, pace, datetime.now(UTC), weather, access, start=start)
+    result = await collect_conditions(trail_data, day, pace, datetime.now(UTC), weather, access, start=start)
+    weather_status = ("unavailable" if result.current is None else
+                      "partial" if result.current.unavailable_components else "available")
+    access_status = result.access.source_status if result.access else "unavailable"
+    forecast_status = result.plan.forecast_status
+    if weather_status != "available" or access_status in {"partial", "unavailable"} or forecast_status != "available":
+        LOGGER.info("trip_conditions.degraded", extra={"context": {
+            "request_id": getattr(request.state, "request_id", None),
+            "weather_status": weather_status,
+            "access_status": access_status,
+            "forecast_status": forecast_status,
+        }})
+    return result
