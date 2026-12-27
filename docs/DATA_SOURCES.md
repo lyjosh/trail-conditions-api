@@ -1,6 +1,6 @@
 # Data sources
 
-The bundled catalog contains Hurricane Hill, Rattlesnake Ledge and Skyline Trail Loop. See the [starter catalog sources](../README.md#starter-catalog-sources) and [catalog input](../src/trail_conditions/data/washington_trails.json) for provenance. The starter spatial supplement adds reviewed route lines, sampled profiles and named summits. Verify licenses and record attribution before importing additional data.
+The bundled catalog contains Hurricane Hill, Rattlesnake Ledge, Skyline Trail Loop and Nisqually Vista Trail. See the [starter catalog sources](../README.md#starter-catalog-sources) and [catalog input](../src/trail_conditions/data/washington_trails.json) for provenance. The starter spatial supplement adds reviewed route lines, sampled profiles and named summits. Verify licenses and record attribution before importing additional data.
 
 The [existing provider documentation](../README.md#weather-elevation-and-snowpack-sources) describes NWS, USGS 3DEP and USDA NRCS. NPS road status applies to mapped vehicle approaches. Provider outages and unsupported areas remain explicit in the data model.
 
@@ -32,3 +32,8 @@ The [starter spatial file](../src/trail_conditions/data/washington_spatial_start
 | Skyline Trail Loop | Trailhead and published stats retained. Adjacent candidate centerlines had a gap of about 30 m. The catalog leaves route and profile unavailable pending a connected source. |
 
 The RCO identifiers above are object IDs from the December 23, 2026 extract. Original published route distances and gain remain available alongside sampled and mapped estimates. [Skyline trail guide](https://www.nps.gov/mora/planyourvisit/skyline-trail.htm) · [Rattlesnake Lake trail descriptions](https://www.seattle.gov/utilities/protecting-our-environment/our-water-sources/cedar-river-watershed/recreation-areas-and-trails) · [Nisqually Vista hike](https://www.nps.gov/thingstodo/hike-nisqually-vista-trail.htm)
+
+
+## Interactive map
+
+The web app defaults to USGS Topo raster tiles and Mapzen Terrarium DEM, with attribution shown in the map. Catalog attribution travels with selected routes and peaks. Before changing tile providers, confirm display terms and CORS support and supply matching attribution in the public build variables. [USGS Topo](https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer) · [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)

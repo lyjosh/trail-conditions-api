@@ -1,31 +1,22 @@
-# Hiking companion architecture
+# Trailmark architecture
 
-The backend repository owns the FastAPI modular monolith, database migrations, and project handoff. The sibling web repository owns the React application beginning in Session 3. PostgreSQL is the system of record. Redis holds ephemeral cache and rate-limit state. Avoid paid infrastructure during development.
+The API repository owns the FastAPI application, PostgreSQL migrations, source imports and release handoff. The web repository owns the React application and static build. Requests enter through Vite in development and NGINX or CloudFront in a production deployment. See the [deployment guide](DEPLOYMENT.md).
 
-The [repository guide](REPOSITORY_GUIDE.md) maps the shipped modules to their entry points and tests.
-
-## Existing foundation
-
-FastAPI composes catalog, weather, conditions, planning, and operational routers. Reuse the request-scoped SQLAlchemy session, typed settings, Alembic chain, provider clients, Redis integration, centralized errors, and request-ID logging. Preserve routes and payloads on the public API.
-
-The catalog uses the trail slug as its primary key. It has GiST expressions for trailhead radius and viewport searches, sourced route geometry and named summit points in WGS 84, and derived elevation profiles. New route and peak APIs keep provenance attached to geographic records. Source adapters stage candidates for explicit review before publication.
-
-The weather layer combines NWS observations and forecasts, USGS elevation with catalog fallback, and USDA snowpack for mapped trails. Conditions infer risk and expose evidence freshness, incomplete inputs, and confidence. Access reports preserve agency text for supported NPS vehicle approaches. Planning responses use the current Pacific date. User-selected trip dates will live in a separate planning module and cannot inherit same-day estimates as future predictions.
-
-## Module ownership
-
-| Boundary | Responsibility |
+| Component | Responsibility |
 | --- | --- |
-| Application composition | Settings, lifespan, router registration, operational middleware and errors |
-| Accounts | Registration, sessions, account preferences, email verification and recovery |
-| Trail catalog | Canonical trails, routes, trailheads, peaks, search and spatial queries |
-| Ingestion | Source adapters, geometry validation, elevation processing and provenance |
-| Conditions | Existing provider integrations, cache, weather-derived estimates and access |
-| Trips | Owner-scoped trips, checklists and date-aware presentation of evidence |
-| React | Public explore and trail details, account routes, and protected trip tools |
+| `src/trail_conditions/main.py` and `api.py` | Settings, lifespan, provider clients, router registration, CORS, logging, rate limits and error handling. |
+| `accounts/` | Registration, opaque cookie sessions, preferences, email verification, password reset, CSRF and exact browser origins. |
+| `catalog/` and `ingest/` | Canonical trail slugs, geospatial search, viewport markers, published routes, sampled elevation profiles and reviewed imports with provenance. |
+| Weather, conditions and access modules | NWS weather and hourly forecast, USGS elevation, USDA snowpack, NPS vehicle reports, estimated hazards and the public same-day planning API. |
+| `trips/` | Private trip and checklist storage, conditions orchestration, date-specific daylight and scoped forecasts. Browser requests use account identity and owner-filtered queries. |
+| Web `src/api/` | OpenAPI types, reusable query factories, credentials, CSRF and transport errors. |
+| Web `src/features/` | Account pages, searchable catalog, MapLibre map, Recharts profile, My Trips and planner. |
+| Web `deploy/` | NGINX same-origin proxy, SPA fallback, static asset caching and health endpoint. |
 
-The public API remains accessible to guests. Private endpoints obtain identity from the accounts module and enforce ownership at the query boundary. Use same-origin hosting or an explicit credentialed CORS allowlist. Keep frontend server state in TanStack Query and viewport/camera state in MapLibre. Future AWS deployment targets S3/CloudFront, ECS, RDS with PostGIS, ElastiCache, Secrets Manager and CloudWatch.
+PostgreSQL is the system of record for catalog, routes, accounts and plans. The spatial query uses the indexed trailhead expression or peak geometry with a WGS 84 envelope. Catalog filters and bounded viewport responses preserve stable pagination. The trip write lock serializes checklist changes within one plan. A weather request releases its trip database transaction before making outbound provider calls.
 
-## Baseline verification
+Redis stores validated weather snapshots, forecast periods and fixed-window counters. Public search and trail requests use a connection-based rate limit. Account writes and provider-backed trip reads have separate budgets. Production keeps the expensive trip conditions route gated during Redis outages. Saved plans and checklist operations use PostgreSQL and continue independently. [Operations](OPERATIONS.md)
 
-At 5eda83f, Python 3.13.9 reported 115 passed and 2 skipped. The skips required local PostGIS and Redis integration URLs. The web checkout contained only LICENSE and there was no previous hiking companion handoff.
+Provider data stays separate by evidence type. Current observations, snowpack, estimated hazards and officially reported access describe recent or published evidence. Hourly periods and astronomical daylight are scoped to the selected date. The same-day recommendation depends on current Pacific-date evidence. Every provider can fail independently, and the trip deadlines bound the wait.
+
+The frontend uses React Router, TanStack Query and MapLibre. Private queries are keyed by account ID and kept in memory. Trail detail, account and trip routes load on demand. Map position and controls stay in MapLibre, which requests debounced viewport overlays. The list works independently from WebGL. See the [schema](DATABASE_SCHEMA.md), [API reference](API_REFERENCE.md), and [repository guide](REPOSITORY_GUIDE.md).

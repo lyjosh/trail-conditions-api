@@ -1,8 +1,8 @@
 # Trail Conditions API
 
-A FastAPI service for Washington hiking trails. It serves a spatial trail catalog, weather observations and forecasts, estimated trail conditions, and same-day trip planning.
+The FastAPI backend for Trailmark, a Washington hiking companion. It serves the spatial trail catalog, weather and route estimates, and private accounts, trips and packing checklists. The React frontend lives in `trail-conditions-web`.
 
-See the [repository guide](docs/REPOSITORY_GUIDE.md) for file ownership, request flow, and test setup. See the [API reference](docs/API_REFERENCE.md) for endpoint contracts and [deployment](docs/DEPLOYMENT.md) for configuration and startup checks.
+See the [final project handoff](docs/HANDOFF.md) for full-stack startup and release status. See the [repository guide](docs/REPOSITORY_GUIDE.md) for file ownership, request flow, and test setup. See the [API reference](docs/API_REFERENCE.md) for endpoint contracts and [deployment](docs/DEPLOYMENT.md) for configuration and startup checks.
 
 ## Start with Docker Compose
 
@@ -60,7 +60,7 @@ The seed command can be rerun safely. It inserts missing values from the curated
 | `GET /trails/skyline-trail-loop/recommendations?pace_kmh=4` | Same-day daylight and hiking duration estimates, a suggested start window when supported, and clothing and equipment suggestions. |
 | `GET /trails/hurricane-hill/accessibility` | Published vehicle road status for mapped trailheads. |
 | `GET /health` | Process liveness. |
-| `GET /ready` | PostgreSQL catalog and optional Redis readiness. Returns HTTP 503 when a required check fails. |
+| `GET /ready` | PostgreSQL catalog, account and planner schema with optional Redis readiness. Returns HTTP 503 when a required check fails. |
 | `GET /docs` | Interactive API documentation. |
 
 Coordinates use WGS 84 and refer to the trailhead. Distances are total route lengths in kilometers. Elevations and cumulative gain are in meters. An unknown absolute elevation is represented by `null`.
@@ -115,11 +115,12 @@ Vehicle access uses the NPS road tables for Hurricane Hill and Skyline Trail Loo
 | `TRAIL_WEATHER_CACHE_TTL_SECONDS` | 120 seconds. |
 | `TRAIL_FORECAST_CACHE_TTL_SECONDS` | 600 seconds. |
 | `TRAIL_RATE_LIMIT_REQUESTS` | 60 requests per client within a window. |
+| `TRAIL_TRIP_CONDITIONS_RATE_LIMIT_REQUESTS` | 12 condition refreshes per account per window. |
 | `TRAIL_RATE_LIMIT_WINDOW_SECONDS` | 60 seconds from the first request in a window. |
 | `TRAIL_LOG_LEVEL` | `INFO`. JSON request logs include a request ID, route template, status, and latency. |
 | `TRAIL_NWS_USER_AGENT` | Identifies the service to NWS. Set a deployment contact. |
 
-When Redis is configured, successful weather and forecast payloads are cached. Cached weather retains its original `as_of` timestamp. Limits apply under `/trails`, with HTTP 429 and a `Retry-After` header when exceeded. During a Redis outage, requests continue without caching or Redis rate limiting while readiness reports HTTP 503. An individual forecast failure returns HTTP 502. A weather or conditions request may succeed with partial evidence, as shown by its unavailable component and confidence fields. Error responses include a request ID in `X-Request-ID`.
+When Redis is configured, successful weather and forecast payloads are cached. Cached weather retains its original `as_of` timestamp. Limits apply under `/trails`, with HTTP 429 and a `Retry-After` header when exceeded. During a configured Redis outage, readiness reports HTTP 503. Public trail reads continue without caching or Redis rate limits. Production account writes and authenticated trip-condition refreshes are gated, and saved plans and checklists remain accessible. An individual forecast failure returns HTTP 502. A weather or conditions request may succeed with partial evidence, as shown by its unavailable component and confidence fields. Error responses include a request ID in `X-Request-ID`.
 
 ## Starter catalog sources
 
@@ -137,8 +138,8 @@ Run the test suite with the Compose-managed PostGIS and Redis instances using `d
 
 Install the optional geospatial packages with `python -m pip install -e '.[dev,geo]'` to exercise every local adapter test. Most endpoint tests use an in-memory database and mock HTTP providers. Set `TRAIL_TEST_POSTGIS_URL` to a migrated test database for spatial discovery and concurrent password reset tests. Set `TRAIL_TEST_REDIS_URL` for live cache and rate-limit tests. See the [verification guide](docs/REPOSITORY_GUIDE.md#verification) for setup, cleanup behavior, and CI triggers. Run `python -m alembic check` to check the migrated schema against the SQLAlchemy models.
 
-## Hiking companion accounts
+## Accounts and private trip planning
 
-Session 1 adds backend registration, sessions, profile preferences, email verification and password reset. See the [account request and response contracts](docs/API_REFERENCE.md#accounts) and [session handoff](docs/HANDOFF.md).
+The API supports registration, sessions, preferences, email verification and password reset. Signed-in users can create, edit, complete, reopen and delete plans, manage categorized checklists, and view date-scoped forecasts and daylight information. See the [account contract](docs/API_REFERENCE.md#accounts) and [private trip endpoints](docs/API_REFERENCE.md#private-trips-and-equipment).
 
-To test mail locally, set `TRAIL_AUTH_EMAIL_MODE=capture` in `.env` and run `docker compose --profile mail up --build --wait`. Open the [local Mailpit inbox](http://127.0.0.1:8025). Email verification and reset pages arrive with the frontend in Session 3. Use the confirmation endpoints to redeem links during backend development. [Mailpit Docker documentation](https://mailpit.axllent.org/docs/install/docker/)
+To test mail locally, set `TRAIL_AUTH_EMAIL_MODE=capture` in `.env` and run `docker compose --profile mail up --build --wait`. Open the [local Mailpit inbox](http://127.0.0.1:8025). Open the verification or reset link in the web application. The account pages submit the fragment token through the API. [Mailpit Docker documentation](https://mailpit.axllent.org/docs/install/docker/)

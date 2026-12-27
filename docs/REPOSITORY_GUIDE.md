@@ -8,6 +8,7 @@ The modules below are relative to [`src/trail_conditions`](../src/trail_conditio
 | --- | --- |
 | `main.py`, `api.py`, `config.py` | The FastAPI app factory, public router composition, provider and Redis lifespan, and typed `TRAIL_` environment settings. |
 | `database.py`, `models.py`, `schemas.py`, `trails.py` | The SQLAlchemy engine and request sessions, trail table and geography expression, response models, and catalog and nearby queries. |
+| `trips/` | Owner-scoped trip, checklist and conditions endpoints, plan estimates and warning evidence. |
 | `catalog/` | PostGIS route, point and profile models, public text search, viewport markers and route and profile endpoints. |
 | `ingest/` | Local vector, GPX, OSM and DEM adapters, route assembly, validation and transactional imports. |
 | `seed.py`, `data/washington_trails.json`, `data/washington_spatial_starter.json` | Starter records and insertion of missing trails, routes, peaks and profiles. Update the [source documentation](DATA_SOURCES.md) when changing these records. |
@@ -20,7 +21,7 @@ The modules below are relative to [`src/trail_conditions`](../src/trail_conditio
 | `accounts/routes.py`, `accounts/dependencies.py`, `accounts/schemas.py`, `accounts/security.py` | Account endpoints, session-based identity dependencies, input and output validation, and browser write checks and throttling. |
 | `accounts/models.py`, `accounts/passwords.py`, `accounts/sessions.py`, `accounts/recovery.py`, `accounts/email.py` | Account persistence, password hashing, session issuance and revocation, recovery token issuance and redemption, and SMTP delivery. |
 
-Trail endpoints load a typed catalog record before waiting on upstream data. Weather requests combine station observations, snowpack where mapped, and trailhead elevation. Conditions apply local rules to that snapshot. Recommendations combine the conditions estimate with road status and daylight. The API reference describes the response when an input is unavailable. [API reference](API_REFERENCE.md)
+Trail endpoints load a typed catalog record before waiting on upstream data. Weather requests combine station observations, snowpack where mapped, and trailhead elevation. Conditions apply local rules to that snapshot. Recommendations combine the conditions estimate with road status and daylight. The private planner additionally scopes its forecast and daylight calculations to the saved trip date. The API reference describes responses for unavailable inputs. [API reference](API_REFERENCE.md)
 
 ## Database, configuration, and delivery
 

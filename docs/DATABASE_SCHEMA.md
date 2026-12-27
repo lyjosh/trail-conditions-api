@@ -29,3 +29,11 @@ Route and peak geometry use GiST indexes. Each record stores its source name, st
 ## Trip planning
 
 Revision 0005 adds private trips and their checklist items. Each trip references an account and a canonical trail slug. Removing an account cascades to its trips and equipment. A trail referenced by a saved trip is protected from deletion. Plans store an optional Pacific calendar date and wall-clock time, walking pace, notes, and a UTC completion timestamp. A start time requires a planned date. Checklist items carry an equipment category, quantity, and packed state.
+
+
+| Table | Indexes and invariants |
+| --- | --- |
+| `trips` | UUID primary key, owner/date and trail slug indexes. Pace defaults to 4 km/h and stays within 1–8 km/h. Notes are limited to 5,000 characters. |
+| `trip_checklist_items` | UUID primary key and trip index. Deleting the trip removes its items. Labels are nonblank, quantities range from 1 to 999, and categories are constrained to the eight supported values. |
+
+The API serializes equipment writes with a lock on the parent trip and caps the number of checklist items at 200. Downgrade from `0005` to `0004` drops both tables. Take a backup before a downgrade or incompatible migration.

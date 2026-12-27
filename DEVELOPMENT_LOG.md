@@ -97,3 +97,7 @@ Added the PostGIS catalog revision, explicit GIS and OSM ingestion, reviewed rou
 ## Hiking companion · Session 4 · December 26, 2026
 
 Added private trip and equipment storage at Alembic `0005`, owner-scoped endpoints, and a conditions-aware planner spanning both repositories. Verified 165 API tests with native PostgreSQL/PostGIS and one live Redis skip, 10 frontend unit tests and 13 Chromium tests. Migration, readiness, Compose configuration and the web build passed. See the [session report](docs/sessions/SESSION_04.md) for commits and test details and the [handoff](docs/HANDOFF.md) for Session 5.
+
+## Hiking companion · Session 5 · December 27, 2026
+
+Completed the scheduled sequence with accessible list and map views, deferred frontend routes, account-scoped condition refresh limits, bounded provider calls, structured operational events, production build configuration, CI and a deployment runbook. Final checks passed with 170 API tests and one live Redis skip, 10 frontend unit tests and 14 Chromium tests through the compiled frontend and native NGINX. The [release report](docs/sessions/SESSION_05.md) records exact checks, commit history and remaining verification gaps.
