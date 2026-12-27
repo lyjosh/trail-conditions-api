@@ -45,6 +45,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             )
             if redis is not None else None
         )
+        app.state.trip_conditions_limiter = (
+            RateLimiter(
+                redis, settings.trip_conditions_rate_limit_requests, settings.rate_limit_window_seconds,
+                namespace="trip-conditions-rate",
+            )
+            if redis is not None else None
+        )
         cache = None
         if redis is not None:
             cache = WeatherCache(

@@ -33,8 +33,13 @@ def unavailable_providers() -> tuple[Mock, Mock]:
 
 
 @pytest.fixture
+def trip_limit() -> AsyncMock:
+    return AsyncMock(return_value=None)
+
+
+@pytest.fixture
 async def trip_clients(
-    unavailable_providers: tuple[Mock, Mock],
+    unavailable_providers: tuple[Mock, Mock], trip_limit: AsyncMock,
 ) -> AsyncIterator[tuple[AsyncClient, AsyncClient, AsyncClient]]:
     engine = create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
 
@@ -64,6 +69,7 @@ async def trip_clients(
 
     app = create_app()
     app.state.weather_service, app.state.access_service = unavailable_providers
+    app.state.trip_conditions_limiter = Mock(retry_after=trip_limit)
     app.dependency_overrides[get_session] = test_session
     transport = ASGITransport(app=app)
     options = {"transport": transport, "base_url": "http://test", "headers": {"X-CSRF-Protection": "1"}}
@@ -162,3 +168,26 @@ async def test_trip_conditions_keeps_daylight_during_provider_outage(
     weather.weather.assert_awaited_once()
     weather.forecast.assert_awaited_once()
     access.report.assert_awaited_once()
+
+
+async def test_trip_conditions_limits_only_authenticated_owners(
+    trip_clients: tuple[AsyncClient, AsyncClient, AsyncClient],
+    unavailable_providers: tuple[Mock, Mock], trip_limit: AsyncMock,
+) -> None:
+    _, owner, stranger = trip_clients
+    saved = await owner.post("/trips", json={"trail_slug": "hurricane-hill"})
+    path = f"/trips/{saved.json()['id']}/conditions"
+    assert (await stranger.get(path)).status_code == 404
+    trip_limit.assert_not_called()
+
+    trip_limit.return_value = 7
+    response = await owner.get(path)
+    assert response.status_code == 429
+    assert response.headers["Retry-After"] == "7"
+    assert response.headers["Cache-Control"] == "no-store"
+    account = (await owner.get("/auth/me")).json()
+    trip_limit.assert_awaited_once_with(account["id"])
+    weather, access = unavailable_providers
+    weather.weather.assert_not_called()
+    access.report.assert_not_called()
+    assert (await owner.get(path.removesuffix("/conditions"))).status_code == 200

@@ -6,8 +6,9 @@ from datetime import UTC, date, datetime, time
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
+from redis.exceptions import RedisError
 
 from trail_conditions.access import AccessService, TrailheadAccess
 from trail_conditions.accounts.dependencies import AccountDB, CurrentUser
@@ -17,6 +18,7 @@ from trail_conditions.nws import Station, WeatherObservation
 from trail_conditions.planning import HikingWindow
 from trail_conditions.planning_routes import get_access_service
 from trail_conditions.recommendations import Recommendation, WindowStatus, build_recommendation
+from trail_conditions.rate_limit import RateLimiter
 from trail_conditions.schemas import TrailRead
 from trail_conditions.snowpack import SnowpackReading
 from trail_conditions.trips.planning import TripPlan, build_trip_plan
@@ -95,14 +97,30 @@ async def collect_conditions(
     )
 
 
+async def enforce_trip_rate_limit(request: Request, owner: UUID) -> None:
+    limiter: RateLimiter | None = getattr(request.app.state, "trip_conditions_limiter", None)
+    if limiter is None:
+        return
+    try:
+        retry_after = await limiter.retry_after(str(owner))
+    except RedisError:
+        if request.app.state.settings.environment == "production":
+            raise HTTPException(503, "Trip conditions temporarily unavailable") from None
+        return
+    if retry_after is not None:
+        raise HTTPException(429, "Rate limit exceeded", headers={"Retry-After": str(retry_after)})
+
+
 @router.get("/{trip_id}/conditions")
 async def get_trip_conditions(
-    trip_id: UUID, db: AccountDB, user: CurrentUser,
+    trip_id: UUID, request: Request, db: AccountDB, user: CurrentUser,
     weather: Annotated[WeatherService, Depends(get_weather_service)],
     access: Annotated[AccessService, Depends(get_access_service)],
 ) -> TripConditions:
-    trip, trail = owned_trip(db, user.id, trip_id)
+    owner = user.id
+    trip, trail = owned_trip(db, owner, trip_id)
     day, start, pace = trip.planned_on, trip.start_time, trip.pace_kmh
     trail_data = TrailRead.model_validate(trail)
     db.rollback()
+    await enforce_trip_rate_limit(request, owner)
     return await collect_conditions(trail_data, day, pace, datetime.now(UTC), weather, access, start=start)
