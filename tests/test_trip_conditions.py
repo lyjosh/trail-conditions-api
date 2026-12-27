@@ -1,15 +1,19 @@
 from asyncio import Event
 from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, Mock
+from uuid import uuid4
 
 import pytest
+from fastapi import FastAPI, HTTPException, Request
+from redis.exceptions import RedisError
 
 from trail_conditions.access import TrailheadAccess
+from trail_conditions.config import Settings
 from trail_conditions.http_client import UpstreamError
 from trail_conditions.precipitation import summarize_precipitation
 from trail_conditions.seed import load_trails
 from trail_conditions.trips import conditions
-from trail_conditions.trips.conditions import collect_conditions
+from trail_conditions.trips.conditions import collect_conditions, enforce_trip_rate_limit
 from trail_conditions.weather import TrailWeather
 
 
@@ -103,3 +107,26 @@ async def test_provider_deadline_keeps_completed_reports(monkeypatch: pytest.Mon
     assert cancelled.is_set()
     assert result.current is None and result.forecast is None
     assert result.access == road and result.plan.daylight is not None
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("production", [False, True])
+async def test_trip_condition_throttle_when_redis_is_unavailable(production: bool) -> None:
+    app = FastAPI()
+    app.state.settings = Settings(
+        environment="production" if production else "development",
+        redis_url="redis://localhost",
+        auth_allowed_origins=["https://trailmark.example"],
+        _env_file=None,
+    )
+    app.state.trip_conditions_limiter = Mock(retry_after=AsyncMock(side_effect=RedisError("offline")))
+    request = Request({"type": "http", "app": app})
+    owner_id = uuid4()
+
+    if production:
+        with pytest.raises(HTTPException) as failure:
+            await enforce_trip_rate_limit(request, owner_id)
+        assert failure.value.status_code == 503
+    else:
+        await enforce_trip_rate_limit(request, owner_id)
+    app.state.trip_conditions_limiter.retry_after.assert_awaited_once_with(str(owner_id))
