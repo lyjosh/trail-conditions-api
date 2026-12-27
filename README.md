@@ -79,7 +79,7 @@ curl 'http://127.0.0.1:8000/trails/nearby?latitude=47.4347&longitude=-121.7687&r
 
 ## Spatial catalog and hiking routes
 
-Use `GET /trails/search` and `GET /peaks/search` for filtered discovery. Use `GET /trails/map` for trailheads and summits in a viewport, and request `/trails/{slug}/route` or `/trails/{slug}/elevation-profile` for selected hikes. The bundled seed has four hikes, three sourced route overlays and profiles, and eight summit points. The [API reference](docs/API_REFERENCE.md#catalog-search) documents endpoint parameters and formats. The [source documentation](docs/DATA_SOURCES.md) explains licensing, attribution, coverage and local ingestion commands.
+Use `GET /trails/search` and `GET /peaks/search` for filtered discovery. Use `GET /trails/map` for trailheads and summits in a viewport, and request `/trails/{slug}/route` or `/trails/{slug}/elevation-profile` for selected hikes. The bundled seed has 154 hikes, 153 sourced route overlays and elevation profiles, and eight summit points. The [API reference](docs/API_REFERENCE.md#catalog-search) documents endpoint parameters and formats. The [source documentation](docs/DATA_SOURCES.md) explains licensing, attribution, coverage and local ingestion commands.
 
 ## Weather, elevation, and snowpack sources
 

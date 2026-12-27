@@ -1,4 +1,4 @@
-from trail_conditions.seed import load_spatial_starter, load_trails
+from trail_conditions.seed import load_popular_trails, load_spatial_starter, load_trails
 
 
 def test_bundled_trails_have_unique_slugs_and_washington_locations() -> None:
@@ -26,3 +26,20 @@ def test_spatial_starter_supplements_existing_trails_with_reviewed_routes_and_pe
         assert profile.provenance.source == "USGS 3DEP"
     assert len(data.peaks) == 8
     assert all(peak.provenance.source_id.isdecimal() for peak in data.peaks)
+
+
+def test_popular_trail_expansion_has_complete_routes_and_profiles() -> None:
+    agency, osm = load_popular_trails()
+    starter = {trail.slug for trail in load_trails() + load_spatial_starter().trails}
+    trails = {trail.slug: trail for trail in agency.trails + osm.trails}
+    routes = {route.trail_slug: route for route in agency.routes + osm.routes}
+    profiles = {profile.trail_slug: profile for profile in agency.profiles + osm.profiles}
+    assert len(agency.trails) + len(osm.trails) == len(trails) == 150
+    assert set(trails) == set(routes) == set(profiles)
+    assert not starter.intersection(trails)
+    assert all(route.provenance.license == "ODbL-1.0" for route in osm.routes)
+    assert all(route.provenance.source != "OpenStreetMap" for route in agency.routes)
+    for slug, trail in trails.items():
+        assert (trail.longitude, trail.latitude) == routes[slug].coordinates[0]
+        assert abs(profiles[slug].samples[-1].distance_m - trail.distance_km * 1000) <= 0.51
+        assert round(profiles[slug].statistics()["gain_m"]) == trail.elevation_gain_m
