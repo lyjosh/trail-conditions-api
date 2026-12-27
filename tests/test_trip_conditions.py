@@ -1,3 +1,4 @@
+from asyncio import Event
 from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, Mock
 
@@ -7,6 +8,7 @@ from trail_conditions.access import TrailheadAccess
 from trail_conditions.http_client import UpstreamError
 from trail_conditions.precipitation import summarize_precipitation
 from trail_conditions.seed import load_trails
+from trail_conditions.trips import conditions
 from trail_conditions.trips.conditions import collect_conditions
 from trail_conditions.weather import TrailWeather
 
@@ -76,3 +78,28 @@ def test_forecast_scope_and_staleness() -> None:
     selected, status = scope_forecast(forecast, now.date() + timedelta(days=1), now)
     assert selected and selected.periods == [tomorrow] and status == "stale"
     assert scope_forecast(forecast, now.date() + timedelta(days=8), now) == (None, "out_of_range")
+
+
+@pytest.mark.anyio
+async def test_provider_deadline_keeps_completed_reports(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(conditions, "PROVIDER_DEADLINE_SECONDS", 0.02)
+    trail = load_trails()[0]
+    now = datetime(2026, 12, 26, 18, tzinfo=UTC)
+    cancelled = Event()
+
+    async def hanging_provider(*_args: object) -> None:
+        try:
+            await Event().wait()
+        finally:
+            cancelled.set()
+
+    road = TrailheadAccess(trail_slug=trail.slug, checked_at=now, status="reported_closed",
+                           source_status="available", source_url="https://example.com", roads=[])
+    weather = Mock(weather=AsyncMock(side_effect=hanging_provider),
+                   forecast=AsyncMock(side_effect=UpstreamError("offline")))
+    result = await collect_conditions(trail, now.date(), 4, now, weather,
+                                      Mock(report=AsyncMock(return_value=road)))
+
+    assert cancelled.is_set()
+    assert result.current is None and result.forecast is None
+    assert result.access == road and result.plan.daylight is not None

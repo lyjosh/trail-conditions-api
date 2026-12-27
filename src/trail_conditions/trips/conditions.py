@@ -1,6 +1,6 @@
 """Shared provider snapshot for a private trip."""
 
-from asyncio import gather
+from asyncio import gather, timeout
 from collections.abc import Awaitable
 from datetime import UTC, date, datetime, time
 from typing import Annotated
@@ -25,6 +25,8 @@ from trail_conditions.trips.planning import TripPlan, build_trip_plan
 from trail_conditions.trips.routes import PrivateTripRoute, owned_trip
 from trail_conditions.weather import PACIFIC, Component, TrailForecast, WeatherService
 from trail_conditions.weather_routes import get_weather_service
+
+PROVIDER_DEADLINE_SECONDS = 18
 
 router = APIRouter(prefix="/trips", tags=["trip conditions"], route_class=PrivateTripRoute)
 
@@ -57,8 +59,9 @@ class TripConditions(BaseModel):
 
 async def provider_result[T](task: Awaitable[T]) -> T | None:
     try:
-        return await task
-    except UpstreamError:
+        async with timeout(PROVIDER_DEADLINE_SECONDS):
+            return await task
+    except (UpstreamError, TimeoutError):
         return None
 
 
