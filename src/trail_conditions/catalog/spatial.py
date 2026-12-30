@@ -4,14 +4,14 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import defer
 
 from trail_conditions.catalog.models import ElevationProfile, Peak, TrailRoute
 from trail_conditions.catalog.schemas import Difficulty, ElevationSample, Latitude, Longitude, PeakKind, Position
 from trail_conditions.catalog.schemas import RouteType, Slug, Source
-from trail_conditions.catalog.search import CatalogSession
+from trail_conditions.catalog.search import Area, CatalogSession, TrailFilters, trail_filters
 from trail_conditions.models import Trail, trailhead_point
 
 router = APIRouter(prefix="/trails", tags=["catalog"])
@@ -21,18 +21,14 @@ class GeoJSONResponse(JSONResponse):
     media_type = "application/geo+json"
 
 
-class Viewport(BaseModel):
+class Viewport(Area, TrailFilters):
     west: Longitude
     south: Latitude
     east: Longitude
     north: Latitude
     limit: int = Field(default=200, ge=1, le=300)
 
-    @model_validator(mode="after")
-    def ordered_bounds(self) -> "Viewport":
-        if self.west >= self.east or self.south >= self.north:
-            raise ValueError("Viewport requires west < east and south < north")
-        return self
+    mode: Literal["trails", "peaks"] | None = None
 
 
 class PointGeometry(BaseModel):
@@ -104,16 +100,20 @@ class ElevationProfileRead(BaseModel):
 
 @router.get("/map", response_class=GeoJSONResponse)
 def viewport_features(session: CatalogSession, box: Annotated[Viewport, Query()]) -> ViewportFeatures:
-    envelope = func.ST_MakeEnvelope(box.west, box.south, box.east, box.north, 4326)
+    envelope = box.envelope()
     head = trailhead_point(Trail.longitude, Trail.latitude)
     trails = session.execute(
         select(Trail.slug, Trail.name, Trail.longitude, Trail.latitude, TrailRoute.trail_slug.is_not(None))
-        .outerjoin(TrailRoute).where(head.bool_op("&&")(envelope)).order_by(Trail.slug).limit(box.limit + 1),
-    ).all()
+        .outerjoin(TrailRoute).where(head.bool_op("&&")(envelope), *trail_filters(box))
+        .order_by(Trail.slug).limit(box.limit + 1),
+    ).all() if box.mode != "peaks" else []
+    peak_filters = [Peak.geometry.bool_op("&&")(envelope)]
+    if box.q is not None:
+        peak_filters.append(Peak.name.icontains(box.q, autoescape=True))
     peaks = session.execute(
         select(Peak, func.ST_X(Peak.geometry), func.ST_Y(Peak.geometry)).options(defer(Peak.geometry))
-        .where(Peak.geometry.bool_op("&&")(envelope)).order_by(Peak.slug).limit(box.limit + 1),
-    ).all()
+        .where(*peak_filters).order_by(Peak.slug).limit(box.limit + 1),
+    ).all() if box.mode != "trails" else []
     return ViewportFeatures(
         features=[
             PointFeature(

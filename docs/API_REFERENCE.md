@@ -41,6 +41,8 @@ The verification and reset links point to `/verify-email#token=…` and `/reset-
 
 `GET /trails/search` and `GET /peaks/search` accept case-insensitive literal partial-name `q` and return `{items, total, limit, offset}`. Pages default to 20 items, with a maximum of 100 and offset at most 10,000. Sort order is `asc` or `desc`, with slug as the stable tiebreaker. Empty searches return an empty items list.
 
+Both search endpoints accept optional `west`, `south`, `east` and `north` bounds. Supply all four coordinates together to restrict results to trailheads or peaks inside the box, including its edges.
+
 Trail filters include exact case-insensitive `region`, `min_distance_km`, `max_distance_km`, `min_elevation_gain_m`, `max_elevation_gain_m`, `difficulty` and `route_type`. Sort by `name`, `distance`, `elevation_gain` or `slug`. Trail items extend TrailRead with `has_route`, `has_elevation_profile`, and nullable `route_type` and `difficulty`. Route types are `loop`, `out_and_back` and `point_to_point`. Difficulty is `easy`, `moderate` or `hard` where supported. Unknown values do not match explicit filters.
 
 Peak search accepts `kind=peak` or `kind=viewpoint` and sorts by `name`, `elevation` or `slug`. Missing elevations sort last. Items expose slug, name, kind, longitude, latitude, nullable elevation in meters, and provenance. Both search routes share the existing per-client catalog rate limit.
@@ -50,6 +52,8 @@ Peak search accepts `kind=peak` or `kind=viewpoint` and sorts by `name`, `elevat
 - `GET /trails/map?west=-124&south=46&east=-121&north=48` returns a GeoJSON FeatureCollection of trailheads and peaks or viewpoints in the box. Bounds include the edges and require west < east and south < north. The Washington viewport endpoint expects an unsplit box that fits within WGS 84 coordinate bounds. `limit` defaults to 200 and caps at 300 per group of trailheads and peaks. `truncated=true` means at least one group had more matches. Trailhead properties include `kind=trailhead`, `slug`, `name`, `has_route`. Peak or viewpoint properties add nullable `elevation_m` and `provenance`. Feature IDs combine kind and slug.
 - `GET /trails/{slug}/route` returns a GeoJSON LineString Feature with `trail_slug`, `route_type`, nullable `difficulty`, measured `distance_m`, and `provenance`. Use this for selected route geometry. It includes both legs of a mapped out-and-back and any curated shared access stem.
 - `GET /trails/{slug}/elevation-profile` returns `trail_slug`, increasing `samples` of `{distance_m, elevation_m}`, `distance_m`, `gain_m`, `loss_m`, `min_elevation_m`, `max_elevation_m`, `spacing_m`, `method`, and `provenance`. These are DEM-derived estimates.
+
+For map markers that match search, pass `mode=trails` or `mode=peaks`, plus the same `q` and trail filters described above. Trail filters apply only to trailheads. Omitting `mode` includes both groups.
 
 Map and route endpoints use `application/geo+json` with WGS 84 longitude before latitude. The profile uses JSON. Show the trailhead when route or profile assets are unavailable. A known trail without an asset returns 404 with `Route geometry unavailable` or `Elevation profile unavailable`. Unknown trail slugs return 404 with `Trail not found`. Canonical catalog statistics and geometry-derived statistics can differ. [GeoJSON standard](https://www.rfc-editor.org/rfc/rfc7946)
 
