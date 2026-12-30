@@ -87,7 +87,10 @@ async def test_search_rejects_invalid_filters(catalog_client: AsyncClient) -> No
     for path, params in [
         ("/trails/search", {"min_distance_km": 10, "max_distance_km": 3}),
         ("/trails/search", {"q": "   "}),
+        ("/trails/search", {"west": -122}),
+        ("/peaks/search", {"west": -122, "south": 47, "east": -121, "north": 46}),
         ("/peaks/search", {"limit": 1000}),
+        ("/trails/map", {"west": -122, "south": 46, "east": -121, "north": 47, "mode": "routes"}),
     ]:
         assert (await catalog_client.get(path, params=params)).status_code == 422
 
@@ -110,6 +113,37 @@ async def test_viewport_includes_peaks_and_known_route_less_trailhead(spatial_cl
     assert limited["truncated"] and len(limited["features"]) == 2
     empty = await spatial_client.get("/trails/map", params={"west": 0, "south": 0, "east": 1, "north": 1})
     assert empty.json() == {"type": "FeatureCollection", "features": [], "truncated": False}
+
+
+async def test_area_search_and_markers_use_the_same_filters(spatial_client: AsyncClient) -> None:
+    area = {"west": -122, "east": -121.5, "south": 46.7, "north": 47}
+    filters = {"region": "Mount Rainier", "route_type": "loop", "q": "nisqually"}
+    results = await spatial_client.get("/trails/search", params=area | filters)
+    markers = await spatial_client.get("/trails/map", params=area | filters | {"mode": "trails"})
+    assert results.status_code == markers.status_code == 200
+    assert [row["slug"] for row in results.json()["items"]] == ["nisqually-vista"]
+    assert [row["id"] for row in markers.json()["features"]] == ["trailhead:nisqually-vista"]
+
+    peaks = await spatial_client.get("/peaks/search", params=area | {"q": "rainier"})
+    markers = await spatial_client.get("/trails/map", params=area | {"q": "rainier", "mode": "peaks"})
+    assert [row["slug"] for row in peaks.json()["items"]] == ["mount-rainier"]
+    assert [row["id"] for row in markers.json()["features"]] == ["peak:mount-rainier"]
+
+
+@pytest.mark.parametrize(
+    ("mode", "query"),
+    [("trails", "hurricane hill"), ("peaks", "mount olympus")],
+)
+async def test_area_excludes_matching_names_outside_the_box(spatial_client: AsyncClient, mode: str, query: str) -> None:
+    area = {"west": -122, "east": -121.5, "south": 46.7, "north": 47}
+    search_path = f"/{mode}/search"
+    statewide = await spatial_client.get(search_path, params={"q": query})
+    local = await spatial_client.get(search_path, params=area | {"q": query})
+    markers = await spatial_client.get("/trails/map", params=area | {"q": query, "mode": mode})
+    assert statewide.json()["total"] == 1
+    assert local.json()["total"] == 0
+    assert local.json()["items"] == []
+    assert markers.json()["features"] == []
 
 
 async def test_routes_and_profiles_are_real_and_missing_values_are_explicit(spatial_client: AsyncClient) -> None:
